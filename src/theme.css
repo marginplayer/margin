@@ -463,3 +463,32 @@
 .sidebar-group:first-child .sidebar-heading {
   margin-top: 4px;
 }
+
+/* Artwork fallback (no broken images) */
+.artwork-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+}
+
+/* Reduce motion setting */
+[data-motion='reduced'] *,
+[data-motion='reduced'] *::before,
+[data-motion='reduced'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Settings section titles */
+.settings-section-title {
+  margin: 14px 4px -4px;
+  font-family: var(--display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}

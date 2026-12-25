@@ -77,6 +77,7 @@ function mockLyrics(): LyricsResult {
 let accountState: AccountState = { signedIn: false };
 const accountListeners = new Set<(s: AccountState) => void>();
 let cancelMockLogin = () => {};
+let mockLoginItem = false;
 let mockCloud: { library: unknown; version: number } = { library: null, version: 0 };
 
 export function installMockApi() {
@@ -153,6 +154,8 @@ export function installMockApi() {
     discordClear: () => {},
     discordStatus: async () => ({ connected: false, enabled: false }),
     getAppVersion: async () => '0.1.0-dev',
+    getLaunchAtLogin: async () => mockLoginItem,
+    setLaunchAtLogin: async (enabled) => (mockLoginItem = enabled),
     getUpdateStatus: async () => ({ state: 'dev' }),
     checkForUpdates: async () => ({ state: 'dev' }),
     installUpdate: () => {},

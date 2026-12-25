@@ -18,6 +18,7 @@ import { useState } from 'react';
 import type { RepeatMode, Track } from '../types';
 import { formatTime } from '../utils/color';
 import { SleepTimerMenu, type SleepTimer } from './SleepTimerMenu';
+import { Artwork } from './Artwork';
 
 interface PlayerBarProps {
   currentTrack: Track | null;
@@ -85,11 +86,7 @@ export function PlayerBar({
       <div className="player-track-wrap">
         <div className="player-track" onClick={() => currentTrack && onToggleLyricsView()}>
           <div className={`player-thumb ${isPlaying ? 'playing' : ''}`}>
-            {currentTrack?.thumbnail ? (
-              <img src={currentTrack.thumbnail} alt={currentTrack.title} />
-            ) : (
-              <Music2 size={16} />
-            )}
+            <Artwork track={currentTrack} small iconSize={16} lazy={false} />
             {currentTrack && isPlaying && (
               <div className="thumb-live-overlay" aria-hidden="true">
                 <div className="eq-bars">

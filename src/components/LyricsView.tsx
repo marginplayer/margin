@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LyricLine, LyricsResult, Track } from '../types';
 import { PlaylistPicker } from './PlaylistPicker';
 import type { Playlist } from './Sidebar';
+import { Artwork } from './Artwork';
 
 interface LyricsViewProps {
   track: Track;
@@ -257,17 +258,7 @@ export function LyricsView({
       {/* Left column: Cover art & metadata */}
       <aside className="stage-cover-col">
         <div className={`cover-art-wrap ${isPlaying ? 'playing' : ''}`}>
-          {track.thumbnailHd || track.thumbnail ? (
-            <img
-              src={track.thumbnailHd || track.thumbnail}
-              alt={track.title}
-              className="cover-art-img"
-            />
-          ) : (
-            <div className="cover-art-fallback">
-              <Music2 size={56} />
-            </div>
-          )}
+          <Artwork track={track} className="cover-art-img" iconSize={56} lazy={false} />
         </div>
 
         <div className="stage-meta">

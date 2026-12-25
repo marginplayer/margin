@@ -1,13 +1,16 @@
-import { ChevronLeft, ChevronRight, Heart, Music2, Pause, Play, Radio, Shuffle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Heart, ListMusic, Pause, Play, Radio, Shuffle } from 'lucide-react';
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { PlayStats, Track } from '../types';
 import { useAccount } from '../useAccount';
+import { Artwork } from './Artwork';
 import './HomeView.css';
-import type { AppView } from './Sidebar';
+import type { AppView, Playlist } from './Sidebar';
 
 interface HomeViewProps {
   recentTracks: Track[];
   likedTracks: Track[];
+  playlists: Playlist[];
+  showSuggestions: boolean;
   playStats: PlayStats;
   currentTrack: Track | null;
   isPlaying: boolean;
@@ -16,18 +19,20 @@ interface HomeViewProps {
   onSelectTrack: (track: Track, list: Track[]) => void;
   onTogglePlay: () => void;
   onStartWave: () => void;
+  radioOn: boolean;
   onPlayMix: (query: string) => void;
   onNavigate: (view: AppView) => void;
 }
 
-const MOODS: Array<{ label: string; query: string }> = [
-  { label: 'Late night', query: 'late night chill r&b' },
-  { label: 'Feel good', query: 'feel good summer hits' },
-  { label: 'Focus', query: 'lofi focus beats' },
-  { label: 'Heartbreak', query: 'sad breakup songs' },
-  { label: 'Hype', query: 'hype rap workout' },
-  { label: 'Dreamy', query: 'dream pop shoegaze' },
-  { label: 'Throwback', query: '2000s throwback hits' },
+const MOODS: Array<{ label: string; query: string; colors: [string, string] }> = [
+  { label: 'Late night', query: 'late night chill r&b', colors: ['#3b2a8f', '#0f0c2e'] },
+  { label: 'Feel good', query: 'feel good summer hits', colors: ['#ff9a3d', '#e8336a'] },
+  { label: 'Focus', query: 'lofi focus beats', colors: ['#2f7a6b', '#10302c'] },
+  { label: 'Heartbreak', query: 'sad breakup songs', colors: ['#5d6b8a', '#1d2233'] },
+  { label: 'Hype', query: 'hype rap workout', colors: ['#e8336a', '#5a0f2a'] },
+  { label: 'Dreamy', query: 'dream pop shoegaze', colors: ['#b39bff', '#4b2f8f'] },
+  { label: 'Throwback', query: '2000s throwback hits', colors: ['#f2c14e', '#a3541c'] },
+  { label: 'Rainy day', query: 'rainy day acoustic', colors: ['#6f8fa8', '#1f2c3a'] },
 ];
 
 function greeting(d: Date) {
@@ -38,11 +43,46 @@ function greeting(d: Date) {
   return 'Still up';
 }
 
-const cover = (t?: Track | null) => t?.thumbnailHd || t?.thumbnail || '';
 const mainArtist = (t: Track) => t.artist.split(',')[0].trim();
 
-let relatedCache: { seed: string; tracks: Track[] } | null = null;
-let featuredCache: Track[] | null = null;
+/* ───────────── Remote shelves, cached for the session ───────────── */
+
+const shelfCache = new Map<string, { at: number; tracks: Track[] }>();
+const SHELF_TTL = 30 * 60 * 1000;
+
+/** Loads a list of tracks once per key (search or related), cached for 30 minutes. */
+function useRemoteTracks(key: string | null, load: () => Promise<Track[]>, limit = 14): Track[] {
+  const cached = key ? shelfCache.get(key) : undefined;
+  const [tracks, setTracks] = useState<Track[]>(cached?.tracks ?? []);
+  useEffect(() => {
+    if (!key) {
+      setTracks([]);
+      return;
+    }
+    const hit = shelfCache.get(key);
+    if (hit && Date.now() - hit.at < SHELF_TTL) {
+      setTracks(hit.tracks);
+      return;
+    }
+    let active = true;
+    load()
+      .then((list) => {
+        const seen = new Set<string>();
+        const clean = list.filter((t) => t?.videoId && !seen.has(t.videoId) && seen.add(t.videoId)).slice(0, limit);
+        shelfCache.set(key, { at: Date.now(), tracks: clean });
+        if (active) setTracks(clean);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return tracks;
+}
+
+const search = (q: string) => () => window.marginAPI.searchMusic(q);
+const related = (id: string) => () => window.marginAPI.getRelatedTracks(id);
 
 /* ───────────── Building blocks ───────────── */
 
@@ -50,11 +90,13 @@ function Shelf({
   title,
   subtitle,
   action,
+  wide,
   children,
 }: {
   title: ReactNode;
   subtitle?: string;
   action?: ReactNode;
+  wide?: boolean;
   children: ReactNode;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
@@ -79,7 +121,7 @@ function Shelf({
           </button>
         </div>
       </header>
-      <div className="h2-row" ref={rowRef}>
+      <div className={`h2-row ${wide ? 'wide' : ''}`} ref={rowRef}>
         {children}
       </div>
     </section>
@@ -87,10 +129,9 @@ function Shelf({
 }
 
 function Cover({ track }: { track?: Track | null }) {
-  const src = cover(track);
   return (
     <span className="h2-cover">
-      {src ? <img src={src} alt="" loading="lazy" draggable={false} /> : <Music2 size={28} />}
+      <Artwork track={track} iconSize={28} />
     </span>
   );
 }
@@ -108,12 +149,15 @@ function PlayFab({ playing }: { playing?: boolean }) {
 export function HomeView({
   recentTracks,
   likedTracks,
+  playlists,
+  showSuggestions,
   playStats,
   currentTrack,
   isPlaying,
   onSelectTrack,
   onTogglePlay,
   onStartWave,
+  radioOn,
   onPlayMix,
   onNavigate,
 }: HomeViewProps) {
@@ -125,7 +169,7 @@ export function HomeView({
   }, []);
   const firstName = account.signedIn ? account.profile.name.split(' ')[0] : '';
 
-  // Most played tracks and artists, from local play counts
+  // What you play the most
   const topTracks = useMemo(
     () =>
       Object.values(playStats)
@@ -146,53 +190,42 @@ export function HomeView({
     return [...map.values()].sort((a, b) => b.plays - a.plays).slice(0, 10);
   }, [playStats]);
 
-  // "Because you played"
-  const seed = currentTrack ?? recentTracks[0] ?? null;
-  const [related, setRelated] = useState<Track[]>(
-    relatedCache && seed && relatedCache.seed === seed.videoId ? relatedCache.tracks : []
-  );
-  useEffect(() => {
-    if (!seed) return;
-    if (relatedCache?.seed === seed.videoId) {
-      setRelated(relatedCache.tracks);
-      return;
-    }
-    let active = true;
-    window.marginAPI
-      .getRelatedTracks(seed.videoId)
-      .then((list) => {
-        relatedCache = { seed: seed.videoId, tracks: list.slice(0, 12) };
-        if (active) setRelated(relatedCache.tracks);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [seed?.videoId]);
-
-  // Something to show on a fresh install
   const isNew = recentTracks.length === 0;
-  const [featured, setFeatured] = useState<Track[]>(featuredCache ?? []);
-  useEffect(() => {
-    if (!isNew || featuredCache) return;
-    let active = true;
-    window.marginAPI
-      .searchMusic('top hits pop rap indie')
-      .then((list) => {
-        featuredCache = list.slice(0, 12);
-        if (active) setFeatured(featuredCache);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [isNew]);
+  const seed = currentTrack ?? recentTracks[0] ?? null;
+  const artistA = topArtists[0];
+  const artistB = topArtists[1];
+  const recoSeed = topTracks[1] ?? topTracks[0] ?? null;
+
+  // Remote shelves
+  const becauseYouPlayed = useRemoteTracks(seed ? `rel:${seed.videoId}` : null, related(seed?.videoId ?? ''));
+  const moreFromA = useRemoteTracks(artistA ? `art:${artistA.name}` : null, search(artistA?.name ?? ''));
+  const moreFromB = useRemoteTracks(artistB ? `art:${artistB.name}` : null, search(artistB?.name ?? ''));
+  const fansOfA = useRemoteTracks(
+    artistA ? `fans:${artistA.tracks[0].videoId}` : null,
+    related(artistA?.tracks[0].videoId ?? ''),
+    40
+  );
+  const recommended = useRemoteTracks(recoSeed ? `reco:${recoSeed.videoId}` : null, related(recoSeed?.videoId ?? ''));
+  const trending = useRemoteTracks(showSuggestions ? 'trending' : null, search('trending songs this week'));
+  const newReleases = useRemoteTracks(showSuggestions ? 'new' : null, search('new music friday releases'));
+
+  // Artists similar to your favourite, from tracks related to theirs
+  const similarArtists = useMemo(() => {
+    const known = new Set(topArtists.map((a) => a.name.toLowerCase()));
+    const map = new Map<string, Track>();
+    for (const t of fansOfA) {
+      const name = mainArtist(t);
+      if (!name || known.has(name.toLowerCase()) || map.has(name)) continue;
+      map.set(name, t);
+    }
+    return [...map.entries()].slice(0, 10);
+  }, [fansOfA, topArtists]);
 
   const isCurrent = (t: Track) => currentTrack?.videoId === t.videoId;
   const playOrToggle = (t: Track, list: Track[]) => (isCurrent(t) ? onTogglePlay() : onSelectTrack(t, list));
 
   const quick = recentTracks.slice(0, likedTracks.length > 0 ? 5 : 6);
-  const heroCovers = (topTracks.length ? topTracks : featured).slice(0, 3);
+  const heroTracks = (topTracks.length ? topTracks : trending).slice(0, 3);
 
   const card = (t: Track, list: Track[]) => (
     <button key={t.videoId} type="button" className="h2-card" onClick={() => playOrToggle(t, list)}>
@@ -202,6 +235,17 @@ export function HomeView({
       </span>
       <span className="h2-card-title">{t.title}</span>
       <span className="h2-card-sub">{t.artist}</span>
+    </button>
+  );
+
+  const artistCard = (name: string, track: Track, sub: string) => (
+    <button key={name} type="button" className="h2-card artist" onClick={() => onPlayMix(name)}>
+      <span className="h2-card-art round">
+        <Cover track={track} />
+        <PlayFab />
+      </span>
+      <span className="h2-card-title">{name}</span>
+      <span className="h2-card-sub">{sub}</span>
     </button>
   );
 
@@ -226,6 +270,11 @@ export function HomeView({
               <Radio size={14} /> Margin Radio
             </span>
             <h2>Music that keeps going.</h2>
+            {radioOn && (
+              <span className="h2-live">
+                <span className="h2-live-dot" /> On air, learning from every skip and like
+              </span>
+            )}
             <p>
               {isNew
                 ? 'Pick a mood to start. The more you listen, the more it sounds like you.'
@@ -233,7 +282,7 @@ export function HomeView({
             </p>
             <div className="h2-hero-actions">
               <button type="button" className="btn3d h2-big" onClick={onStartWave}>
-                <Play size={18} fill="currentColor" /> Start radio
+                <Play size={18} fill="currentColor" /> {radioOn ? 'New mix' : 'Start radio'}
               </button>
               {likedTracks.length > 0 && (
                 <button
@@ -249,27 +298,18 @@ export function HomeView({
             </div>
           </div>
           <div className="h2-hero-art" aria-hidden="true">
-            {heroCovers.map((t, i) => (
+            {heroTracks.map((t, i) => (
               <span key={t.videoId} className={`h2-hero-card c${i}`}>
-                <img src={cover(t)} alt="" draggable={false} />
+                <Artwork track={t} lazy={false} iconSize={36} />
               </span>
             ))}
-            {heroCovers.length === 0 && (
+            {heroTracks.length === 0 && (
               <span className="h2-hero-card c0 empty">
                 <Radio size={40} />
               </span>
             )}
           </div>
         </section>
-
-        {/* Moods */}
-        <div className="h2-moods">
-          {MOODS.map((m) => (
-            <button key={m.label} type="button" className="btn3d-glass h2-mood" onClick={() => onPlayMix(m.query)}>
-              {m.label}
-            </button>
-          ))}
-        </div>
 
         {/* Quick picks */}
         {(quick.length > 0 || likedTracks.length > 0) && (
@@ -305,7 +345,7 @@ export function HomeView({
         {/* Made for you: one mix per favourite artist */}
         {topArtists.length > 0 && (
           <Shelf title="Made for you" subtitle="Mixes around the artists you play the most">
-            {topArtists.slice(0, 6).map((a, i) => {
+            {topArtists.slice(0, 8).map((a, i) => {
               const others = topArtists
                 .filter((o) => o.name !== a.name)
                 .slice(0, 3)
@@ -338,45 +378,126 @@ export function HomeView({
               </button>
             }
           >
-            {recentTracks.slice(0, 12).map((t) => card(t, recentTracks))}
+            {recentTracks.slice(0, 14).map((t) => card(t, recentTracks))}
           </Shelf>
         )}
 
         {/* Your artists */}
         {topArtists.length > 0 && (
-          <Shelf title="Your artists">
-            {topArtists.map((a) => (
-              <button key={a.name} type="button" className="h2-card artist" onClick={() => onPlayMix(a.name)}>
-                <span className="h2-card-art round">
-                  <Cover track={a.tracks[0]} />
-                  <PlayFab />
+          <Shelf title="Your artists" subtitle="The ones you keep coming back to">
+            {topArtists.map((a) => artistCard(a.name, a.tracks[0], `${a.plays} ${a.plays === 1 ? 'play' : 'plays'}`))}
+          </Shelf>
+        )}
+
+        {/* More from your #1 artist */}
+        {artistA && moreFromA.length > 0 && (
+          <Shelf title={<>More from <em>{artistA.name}</em></>}>{moreFromA.map((t) => card(t, moreFromA))}</Shelf>
+        )}
+
+        {/* Similar artists */}
+        {artistA && similarArtists.length > 0 && (
+          <Shelf title={<>If you like <em>{artistA.name}</em></>} subtitle="Artists in the same orbit">
+            {similarArtists.map(([name, t]) => artistCard(name, t, 'Artist'))}
+          </Shelf>
+        )}
+
+        {/* Because you played */}
+        {seed && becauseYouPlayed.length > 0 && (
+          <Shelf title={<>Because you played <em>{seed.title}</em></>}>
+            {becauseYouPlayed.map((t) => card(t, becauseYouPlayed))}
+          </Shelf>
+        )}
+
+        {/* Moods, as big colourful cards */}
+        <Shelf title="Pick a mood" subtitle="One tap, a whole radio" wide>
+          {MOODS.map((m) => (
+            <button
+              key={m.label}
+              type="button"
+              className="h2-mood-card"
+              style={{ background: `linear-gradient(140deg, ${m.colors[0]}, ${m.colors[1]})` }}
+              onClick={() => onPlayMix(m.query)}
+            >
+              <span>{m.label}</span>
+              <PlayFab />
+            </button>
+          ))}
+        </Shelf>
+
+        {/* On repeat */}
+        {topTracks.length > 2 && (
+          <Shelf
+            title="On repeat"
+            subtitle="Your most played songs"
+            action={
+              <button type="button" className="h2-link" onClick={() => onNavigate({ type: 'repeat' })}>
+                See all
+              </button>
+            }
+          >
+            {topTracks.slice(0, 14).map((t) => card(t, topTracks))}
+          </Shelf>
+        )}
+
+        {/* Your playlists */}
+        {(playlists.length > 0 || likedTracks.length > 0) && (
+          <Shelf title="Your library">
+            {likedTracks.length > 0 && (
+              <button type="button" className="h2-card" onClick={() => onNavigate({ type: 'liked' })}>
+                <span className="h2-card-art liked-art">
+                  <Heart size={44} fill="currentColor" />
                 </span>
-                <span className="h2-card-title">{a.name}</span>
+                <span className="h2-card-title">Liked Songs</span>
+                <span className="h2-card-sub">{likedTracks.length} songs</span>
+              </button>
+            )}
+            {playlists.map((p) => (
+              <button key={p.id} type="button" className="h2-card" onClick={() => onNavigate({ type: 'playlist', id: p.id })}>
+                <span className="h2-card-art">
+                  {p.tracks.length > 0 ? (
+                    <span className="h2-collage">
+                      {p.tracks.slice(0, 4).map((t) => (
+                        <Artwork key={t.videoId} track={t} small iconSize={18} />
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="artwork-fallback">
+                      <ListMusic size={36} />
+                    </span>
+                  )}
+                </span>
+                <span className="h2-card-title">{p.name}</span>
                 <span className="h2-card-sub">
-                  {a.plays} {a.plays === 1 ? 'play' : 'plays'}
+                  Playlist · {p.tracks.length} {p.tracks.length === 1 ? 'song' : 'songs'}
                 </span>
               </button>
             ))}
           </Shelf>
         )}
 
-        {/* Because you played */}
-        {seed && related.length > 0 && (
-          <Shelf
-            title={
-              <>
-                Because you played <em>{seed.title}</em>
-              </>
-            }
-          >
-            {related.map((t) => card(t, related))}
+        {/* More from your #2 artist */}
+        {artistB && moreFromB.length > 0 && (
+          <Shelf title={<>More from <em>{artistB.name}</em></>}>{moreFromB.map((t) => card(t, moreFromB))}</Shelf>
+        )}
+
+        {/* Recommended */}
+        {recommended.length > 0 && (
+          <Shelf title="Recommended for you" subtitle="Picked from what you listen to">
+            {recommended.map((t) => card(t, recommended))}
           </Shelf>
         )}
 
-        {/* Fresh install */}
-        {isNew && featured.length > 0 && (
-          <Shelf title="Start with these" subtitle="Popular right now">
-            {featured.map((t) => card(t, featured))}
+        {/* Trending */}
+        {trending.length > 0 && (
+          <Shelf title="Trending now" subtitle="What people are playing this week">
+            {trending.map((t) => card(t, trending))}
+          </Shelf>
+        )}
+
+        {/* New releases */}
+        {newReleases.length > 0 && (
+          <Shelf title="Fresh releases" subtitle="New music, just out">
+            {newReleases.map((t) => card(t, newReleases))}
           </Shelf>
         )}
       </div>

@@ -222,6 +222,11 @@ app.whenReady().then(() => {
 
   updater = new AppUpdater(() => mainWindow);
   ipcMain.handle('app:version', () => app.getVersion());
+  ipcMain.handle('app:loginItem:get', () => app.getLoginItemSettings().openAtLogin);
+  ipcMain.handle('app:loginItem:set', (_event, enabled: boolean) => {
+    app.setLoginItemSettings({ openAtLogin: Boolean(enabled) });
+    return app.getLoginItemSettings().openAtLogin;
+  });
   ipcMain.handle('update:status', () => updater?.getStatus());
   ipcMain.handle('update:check', () => updater?.check());
   ipcMain.on('update:install', () => updater?.installNow());

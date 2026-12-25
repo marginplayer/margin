@@ -16,6 +16,9 @@ import { useLibrarySync } from './useLibrarySync';
 import { useAccount } from './useAccount';
 import type { SleepTimer } from './components/SleepTimerMenu';
 import type { LyricsResult, PlayStats, RepeatMode, Track } from './types';
+import { Artwork } from './components/Artwork';
+import { artistKey, loadTaste, recordLike, recordListen, saveTaste, seedTaste } from './taste';
+import { newRadioState, noteRadioSignal, refillRadio, startRadio, type RadioState } from './radio';
 
 const KEYS = {
   recent: 'margin_recent_v1',
@@ -50,7 +53,16 @@ const DEFAULT_SETTINGS: AppSettings = {
   showBackdrop: true,
   autoplayRadio: true,
   discordRpc: true,
+  interfaceScale: 'normal',
+  reduceMotion: false,
+  openLyricsOnPlay: true,
+  notifyOnTrack: false,
+  privateSession: false,
+  discordHideDetails: false,
+  homeSuggestions: true,
 };
+
+const fetchRelated = (videoId: string) => window.marginAPI.getRelatedTracks(videoId);
 
 export function App() {
   const endedHandledRef = useRef(false);
@@ -82,6 +94,29 @@ export function App() {
       // ignore
     }
     return { ...DEFAULT_SETTINGS, ...saved };
+  });
+
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  // What Margin learns about your taste, and the adaptive radio built on it
+  const tasteRef = useRef(loadTaste());
+  const radioRef = useRef<{ active: boolean; state: RadioState; refilling: boolean; skipStreak: number }>({
+    active: false,
+    state: newRadioState(),
+    refilling: false,
+    skipStreak: 0,
+  });
+  const [radioOn, setRadioOn] = useState(false);
+  useEffect(() => {
+    seedTaste(tasteRef.current, likedTracks, Object.values(playStats));
+    saveTaste(tasteRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const listenRef = useRef<{ track: Track | null; heard: number; duration: number }>({
+    track: null,
+    heard: 0,
+    duration: 0,
   });
 
   const [queue, setQueue] = useState<Track[]>([]);
@@ -139,6 +174,9 @@ export function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', settings.theme);
     document.documentElement.setAttribute('data-accent', settings.accent);
+    document.documentElement.setAttribute('data-motion', settings.reduceMotion ? 'reduced' : 'full');
+    const zoom = settings.interfaceScale === 'small' ? '0.9' : settings.interfaceScale === 'large' ? '1.12' : '1';
+    (document.getElementById('root') as HTMLElement | null)?.style.setProperty('zoom', zoom);
     try {
       localStorage.setItem(KEYS.settings, JSON.stringify(settings));
     } catch {
@@ -222,17 +260,33 @@ export function App() {
       pos: currentTime,
     };
 
+    const hide = settings.discordHideDetails;
     window.marginAPI.discordUpdate({
-      title: currentTrack.title,
-      artist: currentTrack.artist,
-      album: currentTrack.album,
-      thumbnail: currentTrack.thumbnailHd || currentTrack.thumbnail,
+      title: hide ? 'Listening to music' : currentTrack.title,
+      artist: hide ? 'on Margin' : currentTrack.artist,
+      album: hide ? undefined : currentTrack.album,
+      thumbnail: hide ? undefined : currentTrack.thumbnailHd || currentTrack.thumbnail,
       videoId: currentTrack.videoId,
       duration: duration > 0 ? duration : currentTrack.duration,
       currentTime,
       isPlaying,
     });
-  }, [settings.discordRpc, currentTrack, isPlaying, currentTime, duration]);
+  }, [settings.discordRpc, settings.discordHideDetails, currentTrack, isPlaying, currentTime, duration]);
+
+  // Song change notification while Margin is in the background
+  useEffect(() => {
+    if (!settings.notifyOnTrack || !currentTrack || document.hasFocus()) return;
+    try {
+      new Notification(currentTrack.title, {
+        body: currentTrack.artist,
+        icon: currentTrack.thumbnail,
+        silent: true,
+      });
+    } catch {
+      // notifications unavailable
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTrack?.videoId]);
 
   useEffect(() => {
     window.marginAPI.playerSetVolume(volume);
@@ -248,6 +302,11 @@ export function App() {
       setLikedTracks((prev) => {
         const exists = prev.some((t) => t.videoId === track.videoId);
         showToast(exists ? 'Removed from Liked Songs' : 'Saved to Liked Songs');
+        if (!settingsRef.current.privateSession) {
+          recordLike(tasteRef.current, track, !exists);
+          saveTaste(tasteRef.current);
+          if (radioRef.current.active && !exists) noteRadioSignal(radioRef.current.state, track, 'like');
+        }
         return exists ? prev.filter((t) => t.videoId !== track.videoId) : [track, ...prev];
       });
     },
@@ -321,6 +380,7 @@ export function App() {
   );
 
   const recordPlay = useCallback((track: Track) => {
+    if (settingsRef.current.privateSession) return;
     setRecentTracks((prev) => {
       const next = [track, ...prev.filter((t) => t.videoId !== track.videoId)].slice(0, 25);
       try {
@@ -372,11 +432,44 @@ export function App() {
     }
   }, []);
 
+  /** Turns how long the last song was heard into a taste signal. */
+  const finishListen = useCallback((next: Track) => {
+    const { track, heard, duration } = listenRef.current;
+    listenRef.current = { track: next, heard: 0, duration: next.duration || 0 };
+    if (!track || track.videoId === next.videoId || settingsRef.current.privateSession) return;
+    const signal = recordListen(tasteRef.current, track, heard, duration);
+    saveTaste(tasteRef.current);
+    const radio = radioRef.current;
+    if (!radio.active) return;
+    noteRadioSignal(radio.state, track, signal);
+    if (signal === 'skip') {
+      radio.skipStreak += 1;
+      // react right away, like a feed: drop what's queued from that artist,
+      // and after two skips in a row drop the rest so a fresh batch comes in
+      const skipped = artistKey(track);
+      setQueue((prev) => {
+        const idx = prev.findIndex((t) => t.videoId === next.videoId);
+        if (idx < 0) return prev;
+        const upcoming = prev.slice(idx + 1).filter((t) => artistKey(t) !== skipped);
+        return [...prev.slice(0, idx + 1), ...(radio.skipStreak >= 2 ? upcoming.slice(0, 1) : upcoming)];
+      });
+    } else if (signal === 'play') {
+      radio.skipStreak = 0;
+    }
+  }, []);
+
+  const stopRadio = useCallback(() => {
+    radioRef.current = { active: false, state: newRadioState(), refilling: false, skipStreak: 0 };
+    setRadioOn(false);
+  }, []);
+
   const playTrack = useCallback(
-    async (track: Track, list?: Track[]) => {
+    async (track: Track, list?: Track[], opts?: { radio?: boolean }) => {
+      finishListen(track);
+      if (list && !opts?.radio) stopRadio();
       setErrorMsg(null);
       setCurrentTrack(track);
-      setView({ type: 'lyrics' });
+      if (settingsRef.current.openLyricsOnPlay) setView({ type: 'lyrics' });
       setIsBuffering(true);
       setCurrentTime(0);
       setDuration(track.duration || 0);
@@ -414,19 +507,67 @@ export function App() {
         setErrorMsg('Unable to load this track.');
       });
 
-      if (settings.autoplayRadio && (!list || list.length <= 1)) {
-        window.marginAPI
-          .getRelatedTracks(track.videoId)
-          .then((related) => {
-            if (related.length > 0) {
-              setQueue((prev) => (prev.length <= 1 ? [track, ...related] : prev));
+      if (settings.autoplayRadio && list && list.length <= 1 && !opts?.radio) {
+        // a single song: keep going with a radio grown from it
+        const state = newRadioState();
+        state.seen.add(track.videoId);
+        state.good.push(track);
+        const radio = { active: true, state, refilling: true, skipStreak: 0 };
+        radioRef.current = radio;
+        setRadioOn(true);
+        refillRadio(tasteRef.current, state, track, fetchRelated)
+          .then((batch) => {
+            if (radioRef.current === radio && batch.length > 0) {
+              setQueue((prev) => (prev.length <= 1 ? [track, ...batch] : prev));
             }
           })
-          .catch(() => {});
+          .finally(() => {
+            radio.refilling = false;
+          });
       }
     },
-    [recordPlay, settings.autoplayRadio]
+    [recordPlay, settings.autoplayRadio, finishListen, stopRadio]
   );
+
+  /** Margin Radio: an endless mix that learns from what you play and skip. */
+  const startMarginRadio = useCallback(async () => {
+    const state = newRadioState();
+    const radio = { active: true, state, refilling: true, skipStreak: 0 };
+    radioRef.current = radio;
+    setRadioOn(true);
+    setShuffle(false);
+    showToast('Tuning Margin Radio to you…');
+    try {
+      const fallback = [...likedTracks, ...recentTracks].slice(0, 20);
+      let batch = await startRadio(tasteRef.current, state, fallback, fetchRelated);
+      if (batch.length === 0) {
+        const seeds = await window.marginAPI.searchMusic('top hits this week').catch(() => [] as Track[]);
+        batch = await startRadio(tasteRef.current, state, seeds.slice(0, 8), fetchRelated);
+      }
+      if (radioRef.current !== radio) return;
+      if (batch.length > 0) playTrack(batch[0], batch, { radio: true });
+      else showToast('Could not start the radio right now.');
+    } finally {
+      radio.refilling = false;
+    }
+  }, [likedTracks, recentTracks, playTrack, showToast]);
+
+  // Keep the radio endless: top the queue up before it runs out
+  useEffect(() => {
+    const radio = radioRef.current;
+    if (!radio.active || radio.refilling || !currentTrack) return;
+    const idx = queue.findIndex((t) => t.videoId === currentTrack.videoId);
+    if (idx < 0 || queue.length - idx - 1 > 3) return;
+    radio.refilling = true;
+    refillRadio(tasteRef.current, radio.state, currentTrack, fetchRelated)
+      .then((batch) => {
+        if (radioRef.current !== radio || batch.length === 0) return;
+        setQueue((prev) => [...prev, ...batch.filter((b) => !prev.some((p) => p.videoId === b.videoId))]);
+      })
+      .finally(() => {
+        radio.refilling = false;
+      });
+  }, [currentTrack, queue]);
 
   const queueActions = useMemo<QueueActions>(
     () => ({
@@ -518,17 +659,21 @@ export function App() {
 
     const idx = queue.findIndex((t) => t.videoId === currentTrack.videoId);
     if (idx === queue.length - 1 && repeatMode === 'off') {
-      if (settings.autoplayRadio) {
-        window.marginAPI
-          .getRelatedTracks(currentTrack.videoId)
-          .then((related) => {
-            const fresh = related.filter(
-              (r) => !queue.some((q) => q.videoId === r.videoId)
-            );
-            if (fresh.length > 0) {
-              setQueue((prev) => [...prev, ...fresh]);
-              playTrack(fresh[0]);
-            }
+      if (radioRef.current.active || settings.autoplayRadio) {
+        // end of the list: carry on with the radio (or start one from here)
+        if (!radioRef.current.active) {
+          const state = newRadioState();
+          queue.forEach((t) => state.seen.add(t.videoId));
+          state.good.push(currentTrack);
+          radioRef.current = { active: true, state, refilling: false, skipStreak: 0 };
+          setRadioOn(true);
+        }
+        const radio = radioRef.current;
+        refillRadio(tasteRef.current, radio.state, currentTrack, fetchRelated)
+          .then((batch) => {
+            if (radioRef.current !== radio || batch.length === 0) return;
+            setQueue((prev) => [...prev, ...batch]);
+            playTrack(batch[0]);
           })
           .catch(() => {});
       }
@@ -540,6 +685,13 @@ export function App() {
 
   useEffect(() => {
     return window.marginAPI.onPlayerState((state) => {
+      const listen = listenRef.current;
+      if (listen.track && state.currentTime < listen.heard + 5) {
+        // ignore jumps forward (seeking) so they don't count as listening
+        listen.heard = Math.max(listen.heard, state.currentTime);
+      }
+      if (state.duration > 0) listen.duration = state.duration;
+      if (state.ended && listen.duration > 0) listen.heard = listen.duration;
       setCurrentTime(state.currentTime);
       if (state.duration > 0) setDuration(state.duration);
       setIsPlaying(state.isPlaying);
@@ -666,6 +818,9 @@ export function App() {
           <img
             src={backdropSrc}
             alt=""
+            referrerPolicy="no-referrer"
+            onError={(e) => (e.currentTarget.style.display = 'none')}
+            onLoad={(e) => (e.currentTarget.style.display = '')}
             className={`backdrop-artwork ${showArtworkBackdrop ? 'visible' : settings.showBackdrop ? 'ambient' : ''}`}
           />
         )}
@@ -717,6 +872,8 @@ export function App() {
             <HomeView
               recentTracks={recentTracks}
               likedTracks={likedTracks}
+              playlists={playlists}
+              showSuggestions={settings.homeSuggestions}
               playStats={playStats}
               currentTrack={currentTrack}
               isPlaying={isPlaying}
@@ -724,10 +881,8 @@ export function App() {
               duration={duration}
               onSelectTrack={playTrack}
               onTogglePlay={togglePlay}
-              onStartWave={() => {
-                if (yourMixTracks.length > 0) handleShufflePlay(yourMixTracks);
-                else handleSearch('feel good hits');
-              }}
+              onStartWave={startMarginRadio}
+              radioOn={radioOn}
               onPlayMix={async (q) => {
                 setIsSearching(true);
                 try {
@@ -971,11 +1126,7 @@ export function App() {
                       <div key={t.videoId} className={`queue-item-wrap ${active ? 'active' : ''}`}>
                         <button type="button" className="queue-item" onClick={() => playTrack(t)}>
                           <div className="queue-thumb">
-                            {t.thumbnail ? (
-                              <img src={t.thumbnail} alt={t.title} />
-                            ) : (
-                              <Music2 size={14} />
-                            )}
+                            <Artwork track={t} small iconSize={14} />
                           </div>
                           <div className="queue-meta">
                             <div className="queue-title">{t.title}</div>

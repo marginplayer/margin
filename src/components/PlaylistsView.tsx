@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import type { Track } from '../types';
 import { PlaylistPicker } from './PlaylistPicker';
 import type { Playlist } from './Sidebar';
+import { Artwork } from './Artwork';
 
 interface PlaylistsViewProps {
   title: string;
@@ -190,11 +191,7 @@ export function PlaylistsView({
                   </div>
 
                   <div className="track-thumb" onClick={() => onSelectTrack(track, filtered)}>
-                    {track.thumbnail ? (
-                      <img src={track.thumbnail} alt={track.title} loading="lazy" />
-                    ) : (
-                      <Music2 size={16} />
-                    )}
+                    <Artwork track={track} small iconSize={16} />
                   </div>
 
                   <div className="track-info" onClick={() => onSelectTrack(track, filtered)}>

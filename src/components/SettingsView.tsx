@@ -12,6 +12,19 @@ export interface AppSettings {
   showBackdrop: boolean;
   autoplayRadio: boolean;
   discordRpc: boolean;
+  /** Overall size of the interface */
+  interfaceScale: 'small' | 'normal' | 'large';
+  reduceMotion: boolean;
+  /** Jump to the lyrics screen when a song starts */
+  openLyricsOnPlay: boolean;
+  /** System notification when the song changes while Margin is in the background */
+  notifyOnTrack: boolean;
+  /** Private session: plays are not added to history or stats */
+  privateSession: boolean;
+  /** Discord shows "Listening to music" without the song */
+  discordHideDetails: boolean;
+  /** Trending and new releases shelves on the home page */
+  homeSuggestions: boolean;
 }
 
 interface SettingsViewProps {
@@ -83,6 +96,25 @@ export function SettingsView({
     }
   };
   const [rpcConnected, setRpcConnected] = useState(false);
+  const [launchAtLogin, setLaunchAtLogin] = useState(false);
+  useEffect(() => {
+    window.marginAPI.getLaunchAtLogin?.().then(setLaunchAtLogin).catch(() => {});
+  }, []);
+
+  const toggleRow = (key: keyof AppSettings, title: string, desc: string) => (
+    <div className="setting-row" key={key}>
+      <div>
+        <div className="setting-title">{title}</div>
+        <div className="setting-desc">{desc}</div>
+      </div>
+      <button
+        type="button"
+        className={`toggle-switch ${settings[key] ? 'on' : ''}`}
+        onClick={() => onUpdate({ [key]: !settings[key] } as Partial<AppSettings>)}
+        aria-label={title}
+      />
+    </div>
+  );
   const fileRef = useRef<HTMLInputElement>(null);
   const [version, setVersion] = useState('');
   const [update, setUpdate] = useState<UpdateStatus>({ state: 'idle' });
@@ -316,6 +348,64 @@ export function SettingsView({
           </div>
         </section>
 
+        <h2 className="settings-section-title">Interface</h2>
+        <section className="settings-card">
+          <div className="setting-row">
+            <div>
+              <div className="setting-title">Interface size</div>
+              <div className="setting-desc">Make everything a little smaller or bigger.</div>
+            </div>
+            <div className="segmented">
+              {(['small', 'normal', 'large'] as const).map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  className={settings.interfaceScale === size ? 'active' : ''}
+                  onClick={() => onUpdate({ interfaceScale: size })}
+                >
+                  {size === 'small' ? 'Small' : size === 'normal' ? 'Normal' : 'Large'}
+                </button>
+              ))}
+            </div>
+          </div>
+          {toggleRow('reduceMotion', 'Reduce motion', 'Turn off animations and moving effects.')}
+          {toggleRow('homeSuggestions', 'Suggestions on Home', 'Show Trending now and Fresh releases from YouTube Music.')}
+        </section>
+
+        <h2 className="settings-section-title">Playback</h2>
+        <section className="settings-card">
+          {toggleRow('openLyricsOnPlay', 'Open lyrics when a song starts', 'Jump to the Now Playing screen every time you pick a song.')}
+          {toggleRow('notifyOnTrack', 'Song change notifications', 'Show a Windows notification when the song changes while Margin is in the background.')}
+        </section>
+
+        <h2 className="settings-section-title">Privacy</h2>
+        <section className="settings-card">
+          {toggleRow('privateSession', 'Private session', 'What you play is not added to your history, stats or mixes.')}
+          {toggleRow('discordHideDetails', 'Hide song on Discord', 'Discord shows "Listening to music" without the title or artwork.')}
+        </section>
+
+        <h2 className="settings-section-title">System</h2>
+        <section className="settings-card">
+          <div className="setting-row">
+            <div>
+              <div className="setting-title">Open Margin when Windows starts</div>
+              <div className="setting-desc">Start Margin automatically when you sign in to your PC.</div>
+            </div>
+            <button
+              type="button"
+              className={`toggle-switch ${launchAtLogin ? 'on' : ''}`}
+              onClick={() =>
+                window.marginAPI
+                  .setLaunchAtLogin(!launchAtLogin)
+                  .then(setLaunchAtLogin)
+                  .catch(() => {})
+              }
+              aria-label="Open Margin when Windows starts"
+            />
+          </div>
+        </section>
+
+        <h2 className="settings-section-title">Library</h2>
         <section className="settings-card">
           <div className="setting-row">
             <div>

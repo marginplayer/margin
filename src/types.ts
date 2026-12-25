@@ -101,6 +101,9 @@ export interface MarginAPI {
   discordClear: () => void;
   discordStatus: () => Promise<{ connected: boolean; enabled: boolean }>;
   getAppVersion: () => Promise<string>;
+  /** Start Margin when Windows starts. */
+  getLaunchAtLogin: () => Promise<boolean>;
+  setLaunchAtLogin: (enabled: boolean) => Promise<boolean>;
   getUpdateStatus: () => Promise<UpdateStatus>;
   checkForUpdates: () => Promise<UpdateStatus>;
   installUpdate: () => void;

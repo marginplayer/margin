@@ -2,6 +2,7 @@ import { Heart, Loader2, Music2, Play } from 'lucide-react';
 import type { Track } from '../types';
 import { PlaylistPicker } from './PlaylistPicker';
 import type { Playlist } from './Sidebar';
+import { Artwork } from './Artwork';
 
 interface SearchPanelProps {
   results: Track[];
@@ -86,11 +87,7 @@ export function SearchPanel({
                   </div>
 
                   <div className="track-thumb" onClick={() => onSelectTrack(track, results)}>
-                    {track.thumbnail ? (
-                      <img src={track.thumbnail} alt={track.title} loading="lazy" />
-                    ) : (
-                      <Music2 size={16} />
-                    )}
+                    <Artwork track={track} small iconSize={16} />
                   </div>
 
                   <div className="track-info" onClick={() => onSelectTrack(track, results)}>
