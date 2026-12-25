@@ -24,6 +24,9 @@ interface SettingsViewProps {
 }
 
 const ACCENTS: Array<{ id: AccentTheme; label: string; swatch: string }> = [
+  { id: 'rose', label: 'Rose', swatch: '#ff5c8a' },
+  { id: 'flame', label: 'Flame', swatch: '#ff8a3d' },
+  { id: 'violet', label: 'Violet', swatch: '#9d7bff' },
   { id: 'sage', label: 'Sage', swatch: '#d9f2b8' },
   { id: 'mono', label: 'Mono', swatch: '#f4f4f6' },
   { id: 'ice', label: 'Ice', swatch: '#c8dcf5' },

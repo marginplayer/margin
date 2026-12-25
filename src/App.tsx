@@ -45,7 +45,7 @@ function shuffleArray<T>(items: T[]): T[] {
 
 const DEFAULT_SETTINGS: AppSettings = {
   theme: 'dark',
-  accent: 'sage',
+  accent: 'rose',
   lyricsSize: 'normal',
   showBackdrop: true,
   autoplayRadio: true,
@@ -66,10 +66,23 @@ export function App() {
   const [likedTracks, setLikedTracks] = useState<Track[]>(() => readStorage(KEYS.liked, []));
   const [playlists, setPlaylists] = useState<Playlist[]>(() => readStorage(KEYS.playlists, []));
   const [playStats, setPlayStats] = useState<PlayStats>(() => readStorage(KEYS.stats, {}));
-  const [settings, setSettings] = useState<AppSettings>(() => ({
-    ...DEFAULT_SETTINGS,
-    ...readStorage<Partial<AppSettings>>(KEYS.settings, {}),
-  }));
+  const [settings, setSettings] = useState<AppSettings>(() => {
+    const saved = readStorage<Partial<AppSettings>>(KEYS.settings, {});
+    // The 2026 redesign moved the default accent from sage to rose: move people
+    // who never picked an accent along with it, once.
+    try {
+      if (!localStorage.getItem('margin_design_v2')) {
+        if (saved.accent === 'sage') {
+          saved.accent = 'rose';
+          localStorage.setItem(KEYS.settings, JSON.stringify({ ...DEFAULT_SETTINGS, ...saved }));
+        }
+        localStorage.setItem('margin_design_v2', '1');
+      }
+    } catch {
+      // ignore
+    }
+    return { ...DEFAULT_SETTINGS, ...saved };
+  });
 
   const [queue, setQueue] = useState<Track[]>([]);
   const [queueOpen, setQueueOpen] = useState(false);
@@ -653,7 +666,7 @@ export function App() {
           <img
             src={backdropSrc}
             alt=""
-            className={`backdrop-artwork ${showArtworkBackdrop ? 'visible' : ''}`}
+            className={`backdrop-artwork ${showArtworkBackdrop ? 'visible' : settings.showBackdrop ? 'ambient' : ''}`}
           />
         )}
         <div className="backdrop-vignette" />

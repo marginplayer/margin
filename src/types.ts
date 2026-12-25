@@ -40,7 +40,7 @@ export type UpdateStatus =
 
 export type MediaKey = 'playpause' | 'next' | 'prev';
 export type RepeatMode = 'off' | 'all' | 'one';
-export type AccentTheme = 'sage' | 'mono' | 'ice' | 'sand';
+export type AccentTheme = 'rose' | 'flame' | 'violet' | 'sage' | 'mono' | 'ice' | 'sand';
 
 export interface PlayStats {
   [videoId: string]: {
