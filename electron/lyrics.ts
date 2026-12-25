@@ -104,7 +104,7 @@ export async function fetchLyrics(
   const artistClean = cleanQuery(track.artist.split(',')[0].trim());
 
   const headers = {
-    'User-Agent': 'Margin/0.1.2 (https://github.com/zodiakgh/margin)',
+    'User-Agent': 'Margin/0.1.3 (https://github.com/zodiakgh/margin)',
   };
 
   let result: LyricsResult | null = null;
