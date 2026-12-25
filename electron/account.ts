@@ -159,6 +159,46 @@ export class AccountManager {
     }
   }
 
+  private async api(method: string, route: string, body?: unknown): Promise<Response> {
+    const token = this.getToken();
+    if (!token) throw new Error('signed_out');
+    const res = await fetch(`${ACCOUNT_API}${route}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    if (res.status === 401) {
+      this.write(null);
+      throw new Error('signed_out');
+    }
+    return res;
+  }
+
+  /** The library saved online and its version (0 when there is none yet). */
+  async pullLibrary(): Promise<{ library: unknown; version: number }> {
+    const res = await this.api('GET', '/library');
+    if (!res.ok) throw new Error(`pull_failed_${res.status}`);
+    return (await res.json()) as { library: unknown; version: number };
+  }
+
+  /** Saves the library if nobody wrote since `version`; else reports the conflict. */
+  async pushLibrary(library: unknown, version: number): Promise<{ ok: boolean; version: number }> {
+    const res = await this.api('PUT', '/library', { library, version });
+    if (res.status === 409) return { ok: false, ...((await res.json()) as { version: number }) };
+    if (!res.ok) throw new Error(`push_failed_${res.status}`);
+    return { ok: true, ...((await res.json()) as { version: number }) };
+  }
+
+  /** Deletes everything stored online for this user, then signs out. */
+  async deleteAccount(): Promise<void> {
+    const res = await this.api('DELETE', '/account');
+    if (!res.ok) throw new Error(`delete_failed_${res.status}`);
+    this.write(null);
+  }
+
   /**
    * Opens Discord's consent page in the browser and waits for the API to hand
    * the session back to a one-shot server on 127.0.0.1.

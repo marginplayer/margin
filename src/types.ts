@@ -112,6 +112,12 @@ export interface MarginAPI {
   accountLogin: () => Promise<AccountState>;
   accountCancelLogin: () => void;
   accountLogout: () => void;
+  /** Library saved online for the signed-in user (version 0 = none yet). */
+  pullLibrary: () => Promise<{ library: unknown; version: number }>;
+  /** Saves the library if `version` is still current; `ok: false` means someone else wrote first. */
+  pushLibrary: (library: unknown, version: number) => Promise<{ ok: boolean; version: number }>;
+  /** Deletes the online library and signs out. Local data stays on this computer. */
+  deleteAccount: () => Promise<void>;
   onAccountChanged: (callback: (state: AccountState) => void) => () => void;
   windowMinimize: () => void;
   windowMaximize: () => void;

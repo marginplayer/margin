@@ -13,3 +13,9 @@ PUBLIC_URL = "https://api.marginplayer.com"
 # Secrets, set once with:
 #   npx wrangler secret put DISCORD_CLIENT_SECRET
 #   npx wrangler secret put SESSION_SECRET
+
+# One row per signed-in user: their library as JSON (see migrations/)
+[[d1_databases]]
+binding = "DB"
+database_name = "margin"
+database_id = "ab0c20bc-a9d2-4729-8cdc-d146114bfccb"

@@ -11,6 +11,9 @@ import { PlayerBar } from './components/PlayerBar';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { extractDominantColor } from './utils/color';
 import { QueueActionsContext, type QueueActions } from './queueActions';
+import type { Library } from './librarySync';
+import { useLibrarySync } from './useLibrarySync';
+import { useAccount } from './useAccount';
 import type { SleepTimer } from './components/SleepTimerMenu';
 import type { LyricsResult, PlayStats, RepeatMode, Track } from './types';
 
@@ -153,6 +156,25 @@ export function App() {
       // ignore
     }
   }, [playStats]);
+
+  // Sync the library with the optional Discord account
+  const { account } = useAccount();
+  const library = useMemo<Library>(
+    () => ({ v: 1, liked: likedTracks, playlists, recent: recentTracks, stats: playStats }),
+    [likedTracks, playlists, recentTracks, playStats]
+  );
+  const applyLibrary = useCallback((lib: Library) => {
+    setLikedTracks(lib.liked);
+    setPlaylists(lib.playlists);
+    setRecentTracks(lib.recent);
+    setPlayStats(lib.stats);
+    try {
+      localStorage.setItem(KEYS.recent, JSON.stringify(lib.recent));
+    } catch {
+      // ignore
+    }
+  }, []);
+  useLibrarySync(library, applyLibrary, account.signedIn ? account.profile.id : null);
 
   // Configure Discord Rich Presence (uses Margin's locked official Client ID)
   useEffect(() => {

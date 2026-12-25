@@ -2340,3 +2340,18 @@ input:focus-visible {
 .ghost-btn.discord-btn:hover {
   background: #4752c4;
 }
+.ghost-btn.danger {
+  color: #f08a8a;
+  border-color: color-mix(in srgb, #f08a8a 35%, transparent);
+}
+.ghost-btn.danger:hover {
+  background: color-mix(in srgb, #f08a8a 12%, transparent);
+}
+.setting-link {
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.setting-link:hover {
+  color: var(--text);
+}

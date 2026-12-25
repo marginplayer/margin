@@ -77,6 +77,7 @@ function mockLyrics(): LyricsResult {
 let accountState: AccountState = { signedIn: false };
 const accountListeners = new Set<(s: AccountState) => void>();
 let cancelMockLogin = () => {};
+let mockCloud: { library: unknown; version: number } = { library: null, version: 0 };
 
 export function installMockApi() {
   const listeners = new Set<(s: PlayerState) => void>();
@@ -190,6 +191,18 @@ export function installMockApi() {
         }, 1500);
       }),
     accountCancelLogin: () => cancelMockLogin(),
+    // In-memory "cloud" library so sync can be tried in the browser
+    pullLibrary: async () => ({ library: mockCloud.library, version: mockCloud.version }),
+    pushLibrary: async (library, version) => {
+      if (version !== mockCloud.version) return { ok: false, version: mockCloud.version };
+      mockCloud = { library, version: version + 1 };
+      return { ok: true, version: mockCloud.version };
+    },
+    deleteAccount: async () => {
+      mockCloud = { library: null, version: 0 };
+      accountState = { signedIn: false };
+      accountListeners.forEach((l) => l(accountState));
+    },
     accountLogout: () => {
       accountState = { signedIn: false };
       accountListeners.forEach((l) => l(accountState));

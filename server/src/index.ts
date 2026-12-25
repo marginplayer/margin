@@ -13,6 +13,9 @@
  * The token travels in the URL fragment, which browsers never send to servers;
  * the app's local page reads it and hands it to the app.
  * The Discord access token is used once and never stored.
+ *
+ * Signed-in apps sync their library with GET/PUT /library (optimistic
+ * versioning: a stale write gets 409 and the app merges, then retries).
  */
 
 export interface Env {
@@ -22,6 +25,8 @@ export interface Env {
   SESSION_SECRET: string;
   /** Public origin of this worker, e.g. https://api.marginplayer.com */
   PUBLIC_URL: string;
+  /** D1 database holding one library per user */
+  DB: D1Database;
 }
 
 interface SessionPayload {
@@ -55,6 +60,12 @@ export default {
           return await authCallback(url, env);
         case 'GET /me':
           return cors(await me(request, env));
+        case 'GET /library':
+          return cors(await getLibrary(request, env));
+        case 'PUT /library':
+          return cors(await putLibrary(request, env));
+        case 'DELETE /account':
+          return cors(await deleteAccount(request, env));
         default:
           return cors(json({ error: 'not_found' }, 404));
       }
@@ -151,6 +162,68 @@ async function me(request: Request, env: Env): Promise<Response> {
   const session = await readSession(request, env);
   if (!session) return json({ error: 'unauthorized' }, 401);
   return json({ profile: publicProfile(session) });
+}
+
+/* ───────────── Library sync ───────────── */
+
+const MAX_LIBRARY_BYTES = 2_000_000;
+
+async function getLibrary(request: Request, env: Env): Promise<Response> {
+  const session = await readSession(request, env);
+  if (!session) return json({ error: 'unauthorized' }, 401);
+  const row = await env.DB.prepare('SELECT data, version FROM libraries WHERE user_id = ?')
+    .bind(session.sub)
+    .first<{ data: string; version: number }>();
+  return json(row ? { library: JSON.parse(row.data), version: row.version } : { library: null, version: 0 });
+}
+
+async function putLibrary(request: Request, env: Env): Promise<Response> {
+  const session = await readSession(request, env);
+  if (!session) return json({ error: 'unauthorized' }, 401);
+
+  const text = await request.text();
+  if (text.length > MAX_LIBRARY_BYTES) return json({ error: 'too_large' }, 413);
+  let body: { library?: unknown; version?: unknown };
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return json({ error: 'bad_json' }, 400);
+  }
+  const base = Number(body.version);
+  if (!body.library || typeof body.library !== 'object' || Array.isArray(body.library) || !Number.isInteger(base)) {
+    return json({ error: 'bad_request' }, 400);
+  }
+
+  const data = JSON.stringify(body.library);
+  const now = Date.now();
+  // Write only if nobody else wrote since the version the app last saw
+  const result =
+    base === 0
+      ? await env.DB.prepare(
+          'INSERT INTO libraries (user_id, data, version, updated_at) VALUES (?, ?, 1, ?) ON CONFLICT(user_id) DO NOTHING'
+        )
+          .bind(session.sub, data, now)
+          .run()
+      : await env.DB.prepare(
+          'UPDATE libraries SET data = ?, version = version + 1, updated_at = ? WHERE user_id = ? AND version = ?'
+        )
+          .bind(data, now, session.sub, base)
+          .run();
+
+  if (!result.meta.changes) {
+    const row = await env.DB.prepare('SELECT version FROM libraries WHERE user_id = ?')
+      .bind(session.sub)
+      .first<{ version: number }>();
+    return json({ error: 'conflict', version: row?.version ?? 0 }, 409);
+  }
+  return json({ version: base + 1 });
+}
+
+async function deleteAccount(request: Request, env: Env): Promise<Response> {
+  const session = await readSession(request, env);
+  if (!session) return json({ error: 'unauthorized' }, 401);
+  await env.DB.prepare('DELETE FROM libraries WHERE user_id = ?').bind(session.sub).run();
+  return json({ ok: true });
 }
 
 function publicProfile(s: SessionPayload) {

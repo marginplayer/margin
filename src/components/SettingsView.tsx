@@ -2,6 +2,7 @@ import { Download, LogOut, Moon, RefreshCw, RotateCw, Sun, Trash2, Upload } from
 import { useEffect, useRef, useState } from 'react';
 import type { AccentTheme, UpdateStatus } from '../types';
 import { useAccount } from '../useAccount';
+import { clearSyncBase, useSyncStatus } from '../useLibrarySync';
 import { DiscordIcon } from './DiscordIcon';
 
 export interface AppSettings {
@@ -51,6 +52,33 @@ export function SettingsView({
   onImportLibrary,
 }: SettingsViewProps) {
   const { account, loginPhase, login, cancel, logout } = useAccount();
+  const sync = useSyncStatus();
+  const [deleting, setDeleting] = useState(false);
+  const syncLabel =
+    sync.state === 'syncing'
+      ? 'Syncing your library…'
+      : sync.state === 'error'
+        ? 'Could not sync right now. Margin will try again.'
+        : sync.state === 'synced' && sync.at
+          ? `Library synced ${formatAgo(sync.at)}.`
+          : 'Library sync is on.';
+
+  const deleteAccount = async () => {
+    const ok = window.confirm(
+      'Delete your Margin account?\n\nYour library saved online (liked songs, playlists, history) is deleted for good. ' +
+        'Everything stays on this computer.'
+    );
+    if (!ok) return;
+    setDeleting(true);
+    try {
+      await window.marginAPI.deleteAccount();
+      clearSyncBase();
+    } catch {
+      window.alert('Could not delete the account right now. Check your connection and try again.');
+    } finally {
+      setDeleting(false);
+    }
+  };
   const [rpcConnected, setRpcConnected] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [version, setVersion] = useState('');
@@ -115,7 +143,7 @@ export function SettingsView({
                 <div>
                   <div className="setting-title">{account.profile.name}</div>
                   <div className="setting-desc">
-                    Signed in with Discord as @{account.profile.username}. Library sync is coming next.
+                    @{account.profile.username} · {syncLabel}
                   </div>
                 </div>
               </div>
@@ -127,7 +155,7 @@ export function SettingsView({
                     ? 'Finish signing in on the Discord page that opened in your browser.'
                     : loginPhase === 'error'
                       ? 'Sign-in did not finish. Try again.'
-                      : 'Optional. Sign in with Discord to show your profile and, soon, sync your library across computers.'}
+                      : 'Optional. Sign in with Discord to keep your liked songs, playlists and history in sync across computers.'}
                 </div>
               </div>
             )}
@@ -147,6 +175,23 @@ export function SettingsView({
               </button>
             )}
           </div>
+          {account.signedIn && (
+            <div className="setting-row">
+              <div>
+                <div className="setting-title">Delete account</div>
+                <div className="setting-desc">
+                  Erases your library from Margin's servers. It stays on this computer.{' '}
+                  <a href="https://marginplayer.com/privacy" target="_blank" rel="noreferrer" className="setting-link">
+                    Privacy
+                  </a>
+                </div>
+              </div>
+              <button type="button" className="ghost-btn danger" onClick={deleteAccount} disabled={deleting}>
+                <Trash2 size={13} />
+                <span>{deleting ? 'Deleting…' : 'Delete'}</span>
+              </button>
+            </div>
+          )}
         </section>
 
         <section className="settings-card">
@@ -368,4 +413,13 @@ export function SettingsView({
       </div>
     </div>
   );
+}
+
+function formatAgo(at: number): string {
+  const s = Math.round((Date.now() - at) / 1000);
+  if (s < 45) return 'just now';
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  return `${h} h ago`;
 }

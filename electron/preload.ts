@@ -50,6 +50,9 @@ const api: MarginAPI = {
   accountLogin: () => ipcRenderer.invoke('account:login'),
   accountCancelLogin: () => ipcRenderer.send('account:cancel'),
   accountLogout: () => ipcRenderer.send('account:logout'),
+  pullLibrary: () => ipcRenderer.invoke('account:library:pull'),
+  pushLibrary: (library, version) => ipcRenderer.invoke('account:library:push', library, version),
+  deleteAccount: () => ipcRenderer.invoke('account:delete'),
   onAccountChanged: (callback: (state: AccountState) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: AccountState) => callback(state);
     ipcRenderer.on('account:changed', listener);
