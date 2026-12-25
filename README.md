@@ -75,6 +75,10 @@ src/        React renderer: views, components, styles
 src/dev/    browser mock of the Electron bridge
 ```
 
+## License
+
+[MIT](LICENSE)
+
 ## Disclaimer
 
 Margin is an unofficial client and is not affiliated with YouTube or Google.
