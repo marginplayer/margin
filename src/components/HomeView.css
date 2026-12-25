@@ -571,3 +571,15 @@
     box-shadow: 0 0 0 9px rgba(255, 77, 109, 0);
   }
 }
+
+/* Electron's Chromium doesn't stretch the children of a flex column inside
+   a <button>, so long titles spilled over the next card. Pin them to the
+   card's width so they get cut with "…" instead. */
+.h2-card > *,
+.h2-tile-text > * {
+  width: 100%;
+  max-width: 100%;
+}
+.h2-tile-text {
+  width: 0;
+}
