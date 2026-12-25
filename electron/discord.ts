@@ -191,7 +191,7 @@ export class DiscordRPCClient {
         // Discord allows at most 2 buttons, labels up to 32 characters
         {
           label: 'Download Margin',
-          url: 'https://github.com/zodiakgh/margin',
+          url: 'https://github.com/marginplayer/margin',
         },
       ],
     };

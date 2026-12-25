@@ -202,7 +202,7 @@ app.whenReady().then(() => {
   ipcMain.on('update:notes', (_event, version: string) => {
     // Only ever open this repository's release pages
     const safe = String(version).replace(/[^0-9A-Za-z.\-]/g, '');
-    shell.openExternal(`https://github.com/zodiakgh/margin/releases/tag/v${safe}`);
+    shell.openExternal(`https://github.com/marginplayer/margin/releases/tag/v${safe}`);
   });
 
   ipcMain.on('window:minimize', () => mainWindow?.minimize());
