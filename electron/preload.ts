@@ -1,5 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { DiscordPresencePayload, MarginAPI, MediaKey, PlayerState, UpdateStatus } from '../src/types';
+import type {
+  AccountState,
+  DiscordPresencePayload,
+  MarginAPI,
+  MediaKey,
+  PlayerState,
+  UpdateStatus,
+} from '../src/types';
 
 const api: MarginAPI = {
   searchMusic: (query) => ipcRenderer.invoke('music:search', query),
@@ -38,6 +45,15 @@ const api: MarginAPI = {
     const listener = (_event: Electron.IpcRendererEvent, status: UpdateStatus) => callback(status);
     ipcRenderer.on('update:status', listener);
     return () => ipcRenderer.removeListener('update:status', listener);
+  },
+  getAccount: () => ipcRenderer.invoke('account:get'),
+  accountLogin: () => ipcRenderer.invoke('account:login'),
+  accountCancelLogin: () => ipcRenderer.send('account:cancel'),
+  accountLogout: () => ipcRenderer.send('account:logout'),
+  onAccountChanged: (callback: (state: AccountState) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, state: AccountState) => callback(state);
+    ipcRenderer.on('account:changed', listener);
+    return () => ipcRenderer.removeListener('account:changed', listener);
   },
   windowMinimize: () => ipcRenderer.send('window:minimize'),
   windowMaximize: () => ipcRenderer.send('window:maximize'),

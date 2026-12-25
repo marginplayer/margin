@@ -4,7 +4,7 @@
  * browser, without Electron or network access. Never bundled into Electron
  * builds unless window.marginAPI is missing.
  */
-import type { LyricsResult, MarginAPI, PlayerState, Track } from '../types';
+import type { AccountState, LyricsResult, MarginAPI, PlayerState, Track } from '../types';
 
 const PALETTE = [
   ['#3b2f5c', '#e07a5f'],
@@ -73,6 +73,10 @@ function mockLyrics(): LyricsResult {
     lines: LYRIC_TEXT.concat(LYRIC_TEXT).map((text, i) => ({ time: 6 + i * 4.2, text })),
   };
 }
+
+let accountState: AccountState = { signedIn: false };
+const accountListeners = new Set<(s: AccountState) => void>();
+let cancelMockLogin = () => {};
 
 export function installMockApi() {
   const listeners = new Set<(s: PlayerState) => void>();
@@ -165,6 +169,34 @@ export function installMockApi() {
         } else cb({ state: 'downloading', percent: pct });
       }, 700);
       return () => window.clearInterval(id);
+    },
+    // Fake Discord sign-in: resolves after a short wait, like the real browser flow
+    getAccount: async () => accountState,
+    accountLogin: () =>
+      new Promise((resolve, reject) => {
+        cancelMockLogin = () => reject(new Error('cancelled'));
+        window.setTimeout(() => {
+          accountState = {
+            signedIn: true,
+            profile: {
+              id: '80351110224678912',
+              username: 'nova.lines',
+              name: 'Alex',
+              avatarUrl: 'https://cdn.discordapp.com/embed/avatars/2.png',
+            },
+          };
+          accountListeners.forEach((l) => l(accountState));
+          resolve(accountState);
+        }, 1500);
+      }),
+    accountCancelLogin: () => cancelMockLogin(),
+    accountLogout: () => {
+      accountState = { signedIn: false };
+      accountListeners.forEach((l) => l(accountState));
+    },
+    onAccountChanged: (cb) => {
+      accountListeners.add(cb);
+      return () => accountListeners.delete(cb);
     },
     windowMinimize: () => {},
     windowMaximize: () => {},

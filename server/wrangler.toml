@@ -1,0 +1,15 @@
+name = "margin-api"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+# Served at https://api.marginplayer.com (Cloudflare creates the DNS record)
+routes = [{ pattern = "api.marginplayer.com", custom_domain = true }]
+
+[vars]
+# Same Discord application as the Rich Presence
+DISCORD_CLIENT_ID = "1585830740573028354"
+PUBLIC_URL = "https://api.marginplayer.com"
+
+# Secrets, set once with:
+#   npx wrangler secret put DISCORD_CLIENT_SECRET
+#   npx wrangler secret put SESSION_SECRET

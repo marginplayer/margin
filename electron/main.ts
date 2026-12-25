@@ -7,12 +7,14 @@ import { fetchLyrics } from './lyrics';
 import { HiddenYTMusicPlayer } from './player';
 import { DiscordRPCClient } from './discord';
 import { AppUpdater } from './updater';
+import { AccountManager } from './account';
 
 let mainWindow: BrowserWindow | null = null;
 let staticServer: http.Server | null = null;
 let ytPlayer: HiddenYTMusicPlayer | null = null;
 const discordRpc = new DiscordRPCClient();
 let updater: AppUpdater | null = null;
+let account: AccountManager | null = null;
 
 // Ensure only one Margin instance runs at a time (prevents cache/quota DB lock errors)
 const gotSingleLock = app.requestSingleInstanceLock();
@@ -204,6 +206,23 @@ app.whenReady().then(() => {
     const safe = String(version).replace(/[^0-9A-Za-z.\-]/g, '');
     shell.openExternal(`https://github.com/marginplayer/margin/releases/tag/v${safe}`);
   });
+
+  // Optional Discord account
+  account = new AccountManager((state) => mainWindow?.webContents.send('account:changed', state));
+  ipcMain.handle('account:get', () => account?.getState() ?? { signedIn: false });
+  ipcMain.handle('account:login', async () => {
+    const state = await account!.login();
+    // the browser took focus for the Discord page: bring Margin back
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+    }
+    return state;
+  });
+  ipcMain.on('account:cancel', () => account?.cancelLogin());
+  ipcMain.on('account:logout', () => account?.logout());
+  setTimeout(() => account?.refresh(), 4000);
 
   ipcMain.on('window:minimize', () => mainWindow?.minimize());
   ipcMain.on('window:maximize', () => {

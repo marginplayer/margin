@@ -1,6 +1,8 @@
-import { Download, Moon, RefreshCw, RotateCw, Sun, Trash2, Upload } from 'lucide-react';
+import { Download, LogOut, Moon, RefreshCw, RotateCw, Sun, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { AccentTheme, UpdateStatus } from '../types';
+import { useAccount } from '../useAccount';
+import { DiscordIcon } from './DiscordIcon';
 
 export interface AppSettings {
   theme: 'dark' | 'light';
@@ -48,6 +50,7 @@ export function SettingsView({
   onExportLibrary,
   onImportLibrary,
 }: SettingsViewProps) {
+  const { account, loginPhase, login, cancel, logout } = useAccount();
   const [rpcConnected, setRpcConnected] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [version, setVersion] = useState('');
@@ -103,6 +106,48 @@ export function SettingsView({
           <h1 className="page-title">Settings</h1>
           <p className="page-meta">Customize appearance, playback, and lyrics.</p>
         </div>
+
+        <section className="settings-card">
+          <div className="setting-row">
+            {account.signedIn ? (
+              <div className="account-row">
+                <img className="account-avatar lg" src={account.profile.avatarUrl} alt="" referrerPolicy="no-referrer" />
+                <div>
+                  <div className="setting-title">{account.profile.name}</div>
+                  <div className="setting-desc">
+                    Signed in with Discord as @{account.profile.username}. Library sync is coming next.
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div className="setting-title">Account</div>
+                <div className="setting-desc">
+                  {loginPhase === 'waiting'
+                    ? 'Finish signing in on the Discord page that opened in your browser.'
+                    : loginPhase === 'error'
+                      ? 'Sign-in did not finish. Try again.'
+                      : 'Optional. Sign in with Discord to show your profile and, soon, sync your library across computers.'}
+                </div>
+              </div>
+            )}
+            {account.signedIn ? (
+              <button type="button" className="ghost-btn" onClick={logout}>
+                <LogOut size={13} />
+                <span>Sign out</span>
+              </button>
+            ) : loginPhase === 'waiting' ? (
+              <button type="button" className="ghost-btn" onClick={cancel}>
+                <span>Cancel</span>
+              </button>
+            ) : (
+              <button type="button" className="ghost-btn discord-btn" onClick={login}>
+                <DiscordIcon size={14} />
+                <span>Sign in with Discord</span>
+              </button>
+            )}
+          </div>
+        </section>
 
         <section className="settings-card">
           <div className="setting-row">

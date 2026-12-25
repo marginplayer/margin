@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { PlayStats, Track } from '../types';
 import { formatTime } from '../utils/color';
 import type { AppView } from './Sidebar';
+import { useAccount } from '../useAccount';
 
 interface HomeViewProps {
   recentTracks: Track[];
@@ -76,6 +77,9 @@ export function HomeView({
 }: HomeViewProps) {
   const now = useNow();
   const part = dayPart(now);
+  const { account } = useAccount();
+  const firstName = account.signedIn ? account.profile.name.split(' ')[0] : '';
+  const hello = firstName ? `${GREETING[part]}, ${firstName}` : GREETING[part];
 
   // Artists you actually play the most, from local play counts
   const topArtists = useMemo(() => {
@@ -147,27 +151,27 @@ export function HomeView({
     if (isLive && currentTrack) {
       return (
         <>
-          {GREETING[part]}. <em>{currentTrack.artist.split(',')[0]}</em> is on.
+          {hello}. <em>{currentTrack.artist.split(',')[0]}</em> is on.
         </>
       );
     }
     if (top && top.plays >= 3) {
       return (
         <>
-          {GREETING[part]}. Still on <em>{top.name}</em>?
+          {hello}. Still on <em>{top.name}</em>?
         </>
       );
     }
     if (!isNew) {
       return (
         <>
-          {GREETING[part]}. <em>Pick up</em> where you left off.
+          {hello}. <em>Pick up</em> where you left off.
         </>
       );
     }
     return (
       <>
-        {GREETING[part]}. Let's find <em>something good.</em>
+        {hello}. Let's find <em>something good.</em>
       </>
     );
   })();

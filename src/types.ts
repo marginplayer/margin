@@ -69,6 +69,17 @@ export interface DiscordPresencePayload {
   isPlaying: boolean;
 }
 
+/** Discord profile of the signed-in user (optional account). */
+export interface AccountProfile {
+  id: string;
+  username: string;
+  /** Display name, falls back to the username */
+  name: string;
+  avatarUrl: string;
+}
+
+export type AccountState = { signedIn: false } | { signedIn: true; profile: AccountProfile };
+
 export interface MarginAPI {
   searchMusic: (query: string) => Promise<Track[]>;
   getStreamUrl: (videoId: string) => Promise<{ url: string; contentType: string }>;
@@ -96,6 +107,12 @@ export interface MarginAPI {
   /** Opens the GitHub release page of a version in the default browser. */
   openReleaseNotes: (version: string) => void;
   onUpdateStatus: (callback: (status: UpdateStatus) => void) => () => void;
+  getAccount: () => Promise<AccountState>;
+  /** Opens Discord in the browser; resolves once signed in, rejects if cancelled or timed out. */
+  accountLogin: () => Promise<AccountState>;
+  accountCancelLogin: () => void;
+  accountLogout: () => void;
+  onAccountChanged: (callback: (state: AccountState) => void) => () => void;
   windowMinimize: () => void;
   windowMaximize: () => void;
   windowClose: () => void;

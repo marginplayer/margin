@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import type { Track } from '../types';
+import { useAccount } from '../useAccount';
+import { DiscordIcon } from './DiscordIcon';
 
 export type AppView =
   | { type: 'home' }
@@ -197,6 +199,7 @@ export function Sidebar({
       </nav>
 
       <div className="sidebar-footer">
+        <AccountChip onOpen={() => onNavigate({ type: 'settings' })} />
         <button
           type="button"
           className={`nav-item ${view.type === 'settings' ? 'active' : ''}`}
@@ -207,5 +210,43 @@ export function Sidebar({
         </button>
       </div>
     </aside>
+  );
+}
+
+function AccountChip({ onOpen }: { onOpen: () => void }) {
+  const { account, loginPhase, login, cancel } = useAccount();
+
+  if (account.signedIn) {
+    const { profile } = account;
+    return (
+      <button type="button" className="account-chip" onClick={onOpen} title="Account settings">
+        <img className="account-avatar" src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" />
+        <span className="account-names">
+          <span className="account-name">{profile.name}</span>
+          <span className="account-handle">@{profile.username}</span>
+        </span>
+      </button>
+    );
+  }
+
+  if (loginPhase === 'waiting') {
+    return (
+      <div className="account-chip waiting">
+        <span className="account-wait-dot" />
+        <span className="account-names">
+          <span className="account-name">Check your browser</span>
+          <button type="button" className="account-cancel" onClick={cancel}>
+            Cancel
+          </button>
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <button type="button" className="account-signin" onClick={login}>
+      <DiscordIcon size={15} />
+      <span>{loginPhase === 'error' ? 'Try signing in again' : 'Sign in with Discord'}</span>
+    </button>
   );
 }
