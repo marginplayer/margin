@@ -106,6 +106,9 @@ async function createWindow() {
 
   mainWindow.on('closed', () => {
     mainWindow = null;
+    // The hidden YouTube Music window keeps 'window-all-closed' from firing,
+    // so closing the main window has to shut the whole app down itself.
+    void shutdown();
   });
 }
 
@@ -222,10 +225,19 @@ app.whenReady().then(() => {
   });
 });
 
-app.on('window-all-closed', () => {
-  discordRpc.clear();
-  discordRpc.disconnect();
+let shuttingDown = false;
+
+/** Stop the music, clear the Discord presence, then quit. */
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
   ytPlayer?.destroy();
+  ytPlayer = null;
+  await discordRpc.shutdown().catch(() => {});
   staticServer?.close();
-  if (process.platform !== 'darwin') app.quit();
+  app.quit();
+}
+
+app.on('window-all-closed', () => {
+  void shutdown();
 });

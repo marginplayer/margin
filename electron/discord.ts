@@ -237,6 +237,51 @@ export class DiscordRPCClient {
     }
   }
 
+  /**
+   * Clear the presence and close the pipe, waiting for the clear to be
+   * flushed so Discord drops the activity before the process exits.
+   */
+  shutdown(): Promise<void> {
+    this.enabled = false;
+    this.pending = null;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    const socket = this.socket;
+    if (!socket || !this.ready) {
+      this.cleanupSocket();
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        this.cleanupSocket();
+        resolve();
+      };
+      const timer = setTimeout(done, 500);
+      try {
+        socket.write(
+          encodeFrame(OP_FRAME, {
+            cmd: 'SET_ACTIVITY',
+            args: { pid: process.pid, activity: null },
+            nonce: crypto.randomUUID(),
+          }),
+          () => {
+            socket.end(encodeFrame(OP_CLOSE, {}));
+            clearTimeout(timer);
+            setTimeout(done, 80);
+          }
+        );
+      } catch {
+        clearTimeout(timer);
+        done();
+      }
+    });
+  }
+
   private cleanupSocket() {
     this.ready = false;
     this.connecting = false;
