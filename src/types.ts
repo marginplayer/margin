@@ -1,0 +1,107 @@
+export interface Track {
+  videoId: string;
+  title: string;
+  artist: string;
+  album?: string;
+  duration: number; // in seconds
+  durationText: string;
+  thumbnail: string;
+  thumbnailHd: string;
+}
+
+export interface LyricWord {
+  time: number; // seconds
+  text: string;
+}
+
+export interface LyricLine {
+  time: number; // seconds
+  text: string;
+  words?: LyricWord[];
+}
+
+export interface LyricsResult {
+  synced: boolean;
+  source: string;
+  lines: LyricLine[];
+  plainLyrics?: string;
+  offset?: number;
+}
+
+export type UpdateStatus =
+  | { state: 'idle' }
+  | { state: 'dev' }
+  | { state: 'checking' }
+  | { state: 'none' }
+  | { state: 'available'; version: string }
+  | { state: 'downloading'; percent: number }
+  | { state: 'ready'; version: string }
+  | { state: 'error'; message: string };
+
+export type MediaKey = 'playpause' | 'next' | 'prev';
+export type RepeatMode = 'off' | 'all' | 'one';
+export type AccentTheme = 'sage' | 'mono' | 'ice' | 'sand';
+
+export interface PlayStats {
+  [videoId: string]: {
+    track: Track;
+    count: number;
+    lastPlayed: number;
+  };
+}
+
+export interface PlayerState {
+  currentTime: number;
+  duration: number;
+  isPlaying: boolean;
+  isBuffering: boolean;
+  ended: boolean;
+}
+
+export interface DiscordPresencePayload {
+  title: string;
+  artist: string;
+  album?: string;
+  thumbnail?: string;
+  videoId: string;
+  duration: number;
+  currentTime: number;
+  isPlaying: boolean;
+}
+
+export interface MarginAPI {
+  searchMusic: (query: string) => Promise<Track[]>;
+  getStreamUrl: (videoId: string) => Promise<{ url: string; contentType: string }>;
+  getLyrics: (track: { videoId?: string; title: string; artist: string; album?: string; duration: number }) => Promise<LyricsResult>;
+  getRelatedTracks: (videoId: string) => Promise<Track[]>;
+  /** Warm caches (lyrics, related) for a track that is likely to play next. */
+  prefetchTrack: (track: { videoId: string; title: string; artist: string; album?: string; duration: number }) => void;
+  playerLoad: (videoId: string) => Promise<void>;
+  playerPlay: () => Promise<void>;
+  playerPause: () => Promise<void>;
+  playerSeek: (seconds: number) => Promise<void>;
+  playerSetVolume: (volume: number) => void;
+  playerSetMuted: (muted: boolean) => void;
+  onPlayerState: (callback: (state: PlayerState) => void) => () => void;
+  /** Hardware media keys (play/pause, next, previous) forwarded from the main process. */
+  onMediaKey: (callback: (key: MediaKey) => void) => () => void;
+  discordConfigure: (enabled: boolean, clientId: string) => void;
+  discordUpdate: (payload: DiscordPresencePayload | null) => void;
+  discordClear: () => void;
+  discordStatus: () => Promise<{ connected: boolean; enabled: boolean }>;
+  getAppVersion: () => Promise<string>;
+  getUpdateStatus: () => Promise<UpdateStatus>;
+  checkForUpdates: () => Promise<UpdateStatus>;
+  installUpdate: () => void;
+  onUpdateStatus: (callback: (status: UpdateStatus) => void) => () => void;
+  windowMinimize: () => void;
+  windowMaximize: () => void;
+  windowClose: () => void;
+  windowIsMaximized: () => Promise<boolean>;
+}
+
+declare global {
+  interface Window {
+    marginAPI: MarginAPI;
+  }
+}
