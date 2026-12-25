@@ -151,7 +151,21 @@ export function installMockApi() {
     getUpdateStatus: async () => ({ state: 'dev' }),
     checkForUpdates: async () => ({ state: 'dev' }),
     installUpdate: () => {},
-    onUpdateStatus: () => () => {},
+    openReleaseNotes: () => {},
+    // Open the page with ?update to preview the update prompt (download, then ready)
+    onUpdateStatus: (cb) => {
+      if (!new URLSearchParams(location.search).has('update')) return () => {};
+      let pct = 0;
+      cb({ state: 'available', version: '0.2.0' });
+      const id = window.setInterval(() => {
+        pct += 20;
+        if (pct > 100) {
+          cb({ state: 'ready', version: '0.2.0' });
+          window.clearInterval(id);
+        } else cb({ state: 'downloading', percent: pct });
+      }, 700);
+      return () => window.clearInterval(id);
+    },
     windowMinimize: () => {},
     windowMaximize: () => {},
     windowClose: () => {},

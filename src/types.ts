@@ -93,6 +93,8 @@ export interface MarginAPI {
   getUpdateStatus: () => Promise<UpdateStatus>;
   checkForUpdates: () => Promise<UpdateStatus>;
   installUpdate: () => void;
+  /** Opens the GitHub release page of a version in the default browser. */
+  openReleaseNotes: (version: string) => void;
   onUpdateStatus: (callback: (status: UpdateStatus) => void) => () => void;
   windowMinimize: () => void;
   windowMaximize: () => void;

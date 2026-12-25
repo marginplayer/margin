@@ -8,6 +8,7 @@ import { PlaylistsView } from './components/PlaylistsView';
 import { SettingsView, type AppSettings } from './components/SettingsView';
 import { LyricsView } from './components/LyricsView';
 import { PlayerBar } from './components/PlayerBar';
+import { UpdatePrompt } from './components/UpdatePrompt';
 import { extractDominantColor } from './utils/color';
 import { QueueActionsContext, type QueueActions } from './queueActions';
 import type { SleepTimer } from './components/SleepTimerMenu';
@@ -533,14 +534,6 @@ export function App() {
     playTrack(queue[prevIdx]);
   }, [currentTrack, currentTime, queue, handleSeek, playTrack]);
 
-  // Tell the user once when a downloaded update is ready to install
-  const [updateReady, setUpdateReady] = useState<string | null>(null);
-  useEffect(() => {
-    return window.marginAPI.onUpdateStatus((s) => {
-      if (s.state === 'ready') setUpdateReady(s.version);
-    });
-  }, []);
-
   // Hardware media keys & the Windows media overlay
   const mediaHandlersRef = useRef({ togglePlay, playNext, playPrev });
   mediaHandlersRef.current = { togglePlay, playNext, playPrev };
@@ -668,17 +661,7 @@ export function App() {
 
       {toastMsg && <div className="toast-info">{toastMsg}</div>}
 
-      {updateReady && (
-        <div className="update-banner">
-          <span>Margin {updateReady} is ready</span>
-          <button type="button" onClick={() => window.marginAPI.installUpdate()}>
-            Restart
-          </button>
-          <button type="button" className="update-later" onClick={() => setUpdateReady(null)} aria-label="Later">
-            <X size={13} />
-          </button>
-        </div>
-      )}
+      <UpdatePrompt />
 
       <div className="app-body">
         <Sidebar

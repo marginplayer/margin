@@ -2,6 +2,8 @@
 
 A minimal, fast desktop music player for YouTube Music, with word-by-word synced lyrics.
 
+**Website & download: [marginplayer.com](https://marginplayer.com)**
+
 Built with Electron, React and Vite.
 
 ## Features
@@ -43,6 +45,13 @@ npm run dist     # creates release/Margin-Setup-<version>.exe
 3. The `Release` GitHub Action builds the installer and publishes it as a GitHub Release.
    Installed copies of Margin find the update, download it in the background and
    install it on restart (Settings → Check now, or the "Restart" banner).
+
+### Website
+
+The landing page lives in `site/` (plain HTML, no build). Every push to `main`
+that touches it is published to GitHub Pages (https://marginplayer.com) by the
+`Website` workflow. Its
+download buttons always point to the latest installer.
 
 ### UI-only development in a browser
 

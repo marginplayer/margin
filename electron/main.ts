@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, session } from 'electron';
+import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -196,6 +196,11 @@ app.whenReady().then(() => {
   ipcMain.handle('update:status', () => updater?.getStatus());
   ipcMain.handle('update:check', () => updater?.check());
   ipcMain.on('update:install', () => updater?.installNow());
+  ipcMain.on('update:notes', (_event, version: string) => {
+    // Only ever open this repository's release pages
+    const safe = String(version).replace(/[^0-9A-Za-z.\-]/g, '');
+    shell.openExternal(`https://github.com/zodiakgh/margin/releases/tag/v${safe}`);
+  });
 
   ipcMain.on('window:minimize', () => mainWindow?.minimize());
   ipcMain.on('window:maximize', () => {
