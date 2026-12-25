@@ -682,13 +682,16 @@ export function App() {
             <HomeView
               recentTracks={recentTracks}
               likedTracks={likedTracks}
+              playStats={playStats}
               currentTrack={currentTrack}
               isPlaying={isPlaying}
-              theme={settings.theme}
+              currentTime={currentTime}
+              duration={duration}
               onSelectTrack={playTrack}
+              onTogglePlay={togglePlay}
               onStartWave={() => {
                 if (yourMixTracks.length > 0) handleShufflePlay(yourMixTracks);
-                else handleSearch('The Weeknd Blinding Lights');
+                else handleSearch('feel good hits');
               }}
               onPlayMix={async (q) => {
                 setIsSearching(true);
