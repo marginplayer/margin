@@ -188,9 +188,10 @@ export class DiscordRPCClient {
       state: (p.album ? `${p.artist} · ${p.album}` : p.artist).slice(0, 128),
       instance: false,
       buttons: [
+        // Discord allows at most 2 buttons, labels up to 32 characters
         {
-          label: 'Listen on YouTube Music',
-          url: `https://music.youtube.com/watch?v=${encodeURIComponent(p.videoId)}`,
+          label: 'Download Margin',
+          url: 'https://github.com/zodiakgh/margin',
         },
       ],
     };

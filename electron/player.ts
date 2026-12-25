@@ -64,12 +64,9 @@ export class HiddenYTMusicPlayer {
     this.win.webContents.setMaxListeners(50);
     this.win.webContents.setAudioMuted(false);
 
-    // Strip "Electron/..." from the real native UA so Client Hints match cleanly
-    const cleanUa = this.win.webContents
-      .getUserAgent()
-      .replace(/\sElectron\/[^\s]+/g, '')
-      .replace(/\smargin\/[^\s]+/gi, '');
-    this.win.webContents.setUserAgent(cleanUa);
+    // Keep Electron's native User-Agent untouched. Rewriting it (e.g. stripping
+    // "Electron/...") makes it disagree with what YouTube's BotGuard sees in the
+    // page; YouTube then flags the session and stops serving audio after 60 s.
 
     // Media keys / Windows media overlay: the hidden page owns the media session,
     // so its handlers are redirected to Margin through console messages.
