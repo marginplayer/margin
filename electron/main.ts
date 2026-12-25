@@ -40,7 +40,25 @@ const MIME_TYPES: Record<string, string> = {
   '.woff2': 'font/woff2',
 };
 
-function startStaticServer(distDir: string): Promise<string> {
+/**
+ * The renderer's localStorage (liked songs, playlists, history, settings) is
+ * keyed by origin, port included. A random port gave every launch a new origin
+ * and an empty library, so serve on a fixed port, with a few fixed fallbacks.
+ */
+const RENDERER_PORTS = [41717, 41718, 41719, 41720];
+
+async function startStaticServer(distDir: string): Promise<string> {
+  for (const port of RENDERER_PORTS) {
+    try {
+      return await listenStatic(distDir, port);
+    } catch (err) {
+      console.warn(`[app] port ${port} unavailable`, (err as Error).message);
+    }
+  }
+  return listenStatic(distDir, 0);
+}
+
+function listenStatic(distDir: string, port: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
       const reqPath = (req.url || '/').split('?')[0];
@@ -54,7 +72,7 @@ function startStaticServer(distDir: string): Promise<string> {
       fs.createReadStream(filePath).pipe(res);
     });
     server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
+    server.listen(port, '127.0.0.1', () => {
       const addr = server.address();
       if (addr && typeof addr === 'object') {
         staticServer = server;
@@ -105,6 +123,12 @@ async function createWindow() {
     console.log(`[app] serving renderer at ${appUrl}`);
     await mainWindow.loadURL(appUrl);
   }
+
+  // Links that open a new window (target=_blank) go to the user's browser
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -222,6 +246,11 @@ app.whenReady().then(() => {
   });
   ipcMain.on('account:cancel', () => account?.cancelLogin());
   ipcMain.on('account:logout', () => account?.logout());
+  ipcMain.handle('account:library:pull', () => account!.pullLibrary());
+  ipcMain.handle('account:library:push', (_event, library: unknown, version: number) =>
+    account!.pushLibrary(library, version)
+  );
+  ipcMain.handle('account:delete', () => account!.deleteAccount());
   setTimeout(() => account?.refresh(), 4000);
 
   ipcMain.on('window:minimize', () => mainWindow?.minimize());
