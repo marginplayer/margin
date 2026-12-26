@@ -4,7 +4,8 @@ name: iPhone app
 # Install it with Sideloadly, which signs it with your own Apple ID.
 on:
   push:
-    branches: [main]
+    # also on work branches like ios-app: a manual run needs the file on main
+    branches: [main, 'ios-*']
     paths:
       - 'ios/**'
       - 'src/**'
