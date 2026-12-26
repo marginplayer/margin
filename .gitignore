@@ -4,3 +4,9 @@ dist-electron/
 release/
 .claude/settings.local.json
 *.log
+
+# Android prototype build output
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
