@@ -1,9 +1,10 @@
-import { Check, Copy, Download, LogOut, Moon, RefreshCw, RotateCw, Sun, Trash2, Upload } from 'lucide-react';
+import { Check, Copy, Download, LogOut, Sparkles, Moon, RefreshCw, RotateCw, Sun, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { AccentTheme, UpdateStatus, AudioEffects } from '../types';
 import { useAccount } from '../useAccount';
 import { clearSyncBase, useSyncStatus } from '../useLibrarySync';
 import { DiscordIcon } from './DiscordIcon';
+import { WhatsNew } from './WhatsNew';
 
 export interface AppSettings {
   theme: 'dark' | 'light';
@@ -121,6 +122,7 @@ export function SettingsView({
   );
   const fileRef = useRef<HTMLInputElement>(null);
   const [version, setVersion] = useState('');
+  const [notesOpen, setNotesOpen] = useState(false);
   const [update, setUpdate] = useState<UpdateStatus>({ state: 'idle' });
 
   useEffect(() => {
@@ -499,6 +501,13 @@ export function SettingsView({
               <div className="setting-title">Margin {version && <span className="version-tag">v{version}</span>}</div>
               <div className="setting-desc">{updateLabel}</div>
             </div>
+            <div className="setting-actions">
+            {/^\d+\.\d+\.\d+$/.test(version) && (
+              <button type="button" className="ghost-btn" onClick={() => setNotesOpen(true)}>
+                <Sparkles size={13} />
+                <span>What's new</span>
+              </button>
+            )}
             {update.state === 'ready' ? (
               <button type="button" className="ghost-btn primary" onClick={() => window.marginAPI.installUpdate()}>
                 <RotateCw size={13} />
@@ -515,8 +524,10 @@ export function SettingsView({
                 <span>Check now</span>
               </button>
             )}
+            </div>
           </div>
         </section>
+        {notesOpen && <WhatsNew from={null} to={version} onClose={() => setNotesOpen(false)} />}
 
         <section className="settings-card">
           <div className="setting-row setting-row-col">

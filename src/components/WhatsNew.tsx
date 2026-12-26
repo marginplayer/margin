@@ -1,5 +1,6 @@
 import { Sparkles, X } from 'lucide-react';
 import { ReactNode, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { notesBetween, type ChangelogEntry } from '../changelog';
 
 /** **bold** and *italic* only: the notes are plain text, rendered without HTML. */
@@ -43,7 +44,8 @@ export function WhatsNew({ from, to, footer, onClose }: WhatsNewProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  return (
+  // rendered on <body> so no animated parent (transform) can trap the fixed overlay
+  return createPortal(
     <div className="whatsnew-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="whatsnew" role="dialog" aria-label="What's new">
         <button type="button" className="whatsnew-close" onClick={onClose} aria-label="Close">
@@ -84,6 +86,7 @@ export function WhatsNew({ from, to, footer, onClose }: WhatsNewProps) {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
