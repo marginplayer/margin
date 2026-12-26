@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Developers · Margin</title>
+  <meta name="description" content="Show what you listen to on Margin on your website or GitHub profile: live card, image and JSON API." />
+  <link rel="canonical" href="https://marginplayer.com/developers" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet" />
+  <style>
+    :root { --bg:#09090b; --text:#f4f4f6; --text-2:rgba(244,244,246,.66); --text-3:rgba(244,244,246,.42); --border:rgba(255,255,255,.08); --accent:#d9f2b8; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font: 16px/1.65 'Inter', -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; }
+    .wrap { max-width: 680px; margin: 0 auto; padding: 0 24px; }
+    header { padding: 28px 0; }
+    header a { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; }
+    header img { width: 28px; height: 28px; border-radius: 7px; }
+    h1 { font: 400 clamp(44px, 7vw, 64px)/1 'Instrument Serif', Georgia, serif; margin: 48px 0 14px; }
+    h1 em { color: var(--accent); }
+    .lede { color: var(--text-2); font-size: 18px; margin-bottom: 40px; }
+    h2 { font: 400 28px/1.2 'Instrument Serif', Georgia, serif; margin: 40px 0 10px; }
+    p, li { color: var(--text-2); }
+    ul { padding-left: 20px; display: grid; gap: 6px; margin-top: 8px; }
+    strong { color: var(--text); font-weight: 600; }
+    code { font-size: 14px; background: rgba(255,255,255,.06); padding: 1px 6px; border-radius: 5px; }
+    footer { border-top: 1px solid var(--border); margin-top: 64px; padding: 28px 0 48px; color: var(--text-3); font-size: 14px; }
+      pre { background: rgba(255,255,255,.05); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; overflow-x: auto; margin: 12px 0; }
+    pre code { background: none; padding: 0; font-size: 13px; color: var(--text); }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+    td { border-top: 1px solid var(--border); padding: 8px 6px; color: var(--text-2); vertical-align: top; }
+    td:first-child { white-space: nowrap; color: var(--text); }
+    .demo { margin: 16px 0; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="/"><img src="logo.png" alt="" />margin</a></div></header>
+
+  <main class="wrap">
+    <h1>Put Margin <em>on your site.</em></h1>
+    <p class="lede">Show the song you're listening to on Margin, live, on your website, your blog or your GitHub profile. Free, no API key.</p>
+
+    <h2>1. Turn on sharing</h2>
+    <p>In Margin, sign in with Discord, then open <strong>Settings → Share on the web</strong> and turn on <strong>Share what I'm listening to</strong>. The codes below appear there, already filled in with your id. Sharing is off by default, private sessions are never shared, and turning it off removes the data from the server.</p>
+
+    <h2>2. Pick a format</h2>
+    <p><strong>Live card</strong>: updates by itself, for any website.</p>
+<pre><code>&lt;iframe src="https://api.marginplayer.com/embed/YOUR_ID"
+        width="400" height="110" frameborder="0" style="border-radius:18px"&gt;&lt;/iframe&gt;</code></pre>
+    <p>Add <code>?theme=light</code> for a light card.</p>
+
+    <p style="margin-top:20px"><strong>Image</strong>: for GitHub READMEs and anywhere iframes aren't allowed.</p>
+<pre><code>[![Listening on Margin](https://api.marginplayer.com/card/YOUR_ID.svg)](https://marginplayer.com)</code></pre>
+
+    <h2>3. Or build your own with the JSON API</h2>
+<pre><code>GET https://api.marginplayer.com/v1/users/YOUR_ID/now-playing</code></pre>
+<pre><code>{
+  "user": { "id": "…", "name": "zodiak", "username": "zxdac", "avatar": "https://cdn.discordapp.com/…" },
+  "listening": true,
+  "isPlaying": true,
+  "track": {
+    "videoId": "…",
+    "title": "Took Her To The O",
+    "artist": "King Von",
+    "album": "Levon James",
+    "thumbnail": "https://…",
+    "duration": 187,
+    "url": "https://music.youtube.com/watch?v=…"
+  },
+  "position": 42,
+  "updatedAt": 1798246101217
+}</code></pre>
+    <table>
+      <tr><td>listening</td><td><code>false</code> when nothing is playing: paused for over 15 minutes, or Margin is closed.</td></tr>
+      <tr><td>isPlaying</td><td><code>false</code> while paused.</td></tr>
+      <tr><td>position</td><td>Seconds into the song, already adjusted for the time since the last update.</td></tr>
+      <tr><td>404</td><td>The user doesn't share what they listen to.</td></tr>
+    </table>
+    <p>CORS is open, so you can call it straight from the browser. Answers are cached for about 10 seconds: polling every 15 seconds is plenty.</p>
+
+    <h2>Your id</h2>
+    <p>It's your Discord user id. Margin's settings show your codes with it already in place.</p>
+
+    <h2>Fair use</h2>
+    <p>The API is free. Please don't poll faster than every 10 seconds. The data belongs to the people who share it: don't store it to build profiles of them.</p>
+  </main>
+
+  <footer><div class="wrap"><a href="/">marginplayer.com</a> · <a href="/privacy">Privacy</a> · <a href="https://github.com/marginplayer/margin">GitHub</a></div></footer>
+</body>
+</html>

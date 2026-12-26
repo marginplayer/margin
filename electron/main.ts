@@ -257,6 +257,12 @@ app.whenReady().then(() => {
     account!.pushLibrary(library, version)
   );
   ipcMain.handle('account:delete', () => account!.deleteAccount());
+  ipcMain.on('account:nowPlaying', (_event, payload: unknown) => {
+    account?.setNowPlaying(payload).catch(() => {});
+  });
+  ipcMain.on('account:stopSharing', () => {
+    account?.stopSharing().catch(() => {});
+  });
   setTimeout(() => account?.refresh(), 4000);
 
   ipcMain.on('window:minimize', () => mainWindow?.minimize());

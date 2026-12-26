@@ -123,6 +123,9 @@ export interface MarginAPI {
   pushLibrary: (library: unknown, version: number) => Promise<{ ok: boolean; version: number }>;
   /** Deletes the online library and signs out. Local data stays on this computer. */
   deleteAccount: () => Promise<void>;
+  /** Public "Now Playing" card (only when the user turned sharing on). */
+  shareNowPlaying: (payload: NowPlayingPayload) => void;
+  stopSharingNowPlaying: () => void;
   onAccountChanged: (callback: (state: AccountState) => void) => () => void;
   windowMinimize: () => void;
   windowMaximize: () => void;
@@ -151,3 +154,9 @@ export interface AudioEffects {
 }
 
 export const NEUTRAL_EFFECTS: AudioEffects = { bass: 0, speed: 1, keepPitch: false, reverb: 0, eightD: false };
+
+export interface NowPlayingPayload {
+  track: { videoId: string; title: string; artist: string; album?: string; thumbnail?: string; duration: number } | null;
+  isPlaying: boolean;
+  position: number;
+}

@@ -192,6 +192,19 @@ export class AccountManager {
     return { ok: true, ...((await res.json()) as { version: number }) };
   }
 
+  /** Shares what's playing (or null for nothing) for the public Now Playing card. */
+  async setNowPlaying(payload: unknown): Promise<void> {
+    if (!this.getToken()) return;
+    const res = await this.api('PUT', '/now-playing', payload);
+    if (!res.ok) throw new Error(`now_playing_failed_${res.status}`);
+  }
+
+  /** Stops sharing: removes the Now Playing data from the server. */
+  async stopSharing(): Promise<void> {
+    if (!this.getToken()) return;
+    await this.api('DELETE', '/now-playing');
+  }
+
   /** Deletes everything stored online for this user, then signs out. */
   async deleteAccount(): Promise<void> {
     const res = await this.api('DELETE', '/account');

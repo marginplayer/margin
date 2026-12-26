@@ -56,6 +56,8 @@ const api: MarginAPI = {
   pullLibrary: () => ipcRenderer.invoke('account:library:pull'),
   pushLibrary: (library, version) => ipcRenderer.invoke('account:library:push', library, version),
   deleteAccount: () => ipcRenderer.invoke('account:delete'),
+  shareNowPlaying: (payload) => ipcRenderer.send('account:nowPlaying', payload),
+  stopSharingNowPlaying: () => ipcRenderer.send('account:stopSharing'),
   onAccountChanged: (callback: (state: AccountState) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: AccountState) => callback(state);
     ipcRenderer.on('account:changed', listener);

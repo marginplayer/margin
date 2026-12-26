@@ -61,6 +61,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   discordHideDetails: false,
   homeSuggestions: true,
   audioFx: NEUTRAL_EFFECTS,
+  shareNowPlaying: false,
 };
 
 const fetchRelated = (videoId: string) => window.marginAPI.getRelatedTracks(videoId);
@@ -276,6 +277,44 @@ export function App() {
       isPlaying,
     });
   }, [settings.discordRpc, settings.discordHideDetails, currentTrack, rpcPlaying, currentTime, duration]);
+
+  // Public Now Playing card: report track changes, play/pause and seeks
+  const shareOn = settings.shareNowPlaying && account.signedIn && !settings.privateSession;
+  const lastShareRef = useRef<{ key: string; sentAt: number; pos: number; playing: boolean } | null>(null);
+  useEffect(() => {
+    if (!shareOn) return;
+    const now = Date.now();
+    const prev = lastShareRef.current;
+    const key = `${currentTrack?.videoId ?? ''}|${rpcPlaying}`;
+    const expected = prev ? prev.pos + (prev.playing ? (now - prev.sentAt) / 1000 : 0) : 0;
+    const changed = !prev || prev.key !== key || Math.abs(currentTime - expected) > 5;
+    if (!changed) return;
+    lastShareRef.current = { key, sentAt: now, pos: currentTime, playing: rpcPlaying };
+    window.marginAPI.shareNowPlaying({
+      track: currentTrack
+        ? {
+            videoId: currentTrack.videoId,
+            title: currentTrack.title,
+            artist: currentTrack.artist,
+            album: currentTrack.album,
+            thumbnail: currentTrack.thumbnailHd || currentTrack.thumbnail,
+            duration: duration > 0 ? duration : currentTrack.duration,
+          }
+        : null,
+      isPlaying: rpcPlaying,
+      position: currentTime,
+    });
+  }, [shareOn, currentTrack, rpcPlaying, currentTime, duration]);
+  // turning sharing off (or private session) removes the card's data from the server
+  const sharedBeforeRef = useRef(false);
+  useEffect(() => {
+    if (shareOn) sharedBeforeRef.current = true;
+    else if (sharedBeforeRef.current) {
+      sharedBeforeRef.current = false;
+      lastShareRef.current = null;
+      window.marginAPI.stopSharingNowPlaying();
+    }
+  }, [shareOn]);
 
   // Song change notification while Margin is in the background
   useEffect(() => {

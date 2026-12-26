@@ -202,6 +202,8 @@ export function installMockApi() {
       mockCloud = { library, version: version + 1 };
       return { ok: true, version: mockCloud.version };
     },
+    shareNowPlaying: (payload) => console.info('[mock] now playing', payload),
+    stopSharingNowPlaying: () => console.info('[mock] stop sharing'),
     deleteAccount: async () => {
       mockCloud = { library: null, version: 0 };
       accountState = { signedIn: false };

@@ -1,4 +1,4 @@
-import { Download, LogOut, Moon, RefreshCw, RotateCw, Sun, Trash2, Upload } from 'lucide-react';
+import { Check, Copy, Download, LogOut, Moon, RefreshCw, RotateCw, Sun, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { AccentTheme, UpdateStatus, AudioEffects } from '../types';
 import { useAccount } from '../useAccount';
@@ -27,6 +27,8 @@ export interface AppSettings {
   homeSuggestions: boolean;
   /** Sound effects (bass boost, slowed, reverb, 8D) */
   audioFx: AudioEffects;
+  /** Public Now Playing card for websites and READMEs (needs an account) */
+  shareNowPlaying: boolean;
 }
 
 interface SettingsViewProps {
@@ -230,6 +232,30 @@ export function SettingsView({
             </div>
           )}
         </section>
+
+        {account.signedIn && (
+          <>
+            <h2 className="settings-section-title">Share on the web</h2>
+            <section className="settings-card">
+              <div className="setting-row">
+                <div>
+                  <div className="setting-title">Share what I'm listening to</div>
+                  <div className="setting-desc">
+                    Show the song you're playing on your website, blog or GitHub profile, with a live card. Anyone with
+                    the link can see it. Private sessions are never shared.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={`toggle-switch ${settings.shareNowPlaying ? 'on' : ''}`}
+                  onClick={() => onUpdate({ shareNowPlaying: !settings.shareNowPlaying })}
+                  aria-label="Share what I'm listening to"
+                />
+              </div>
+              {settings.shareNowPlaying && <ShareCodes userId={account.profile.id} />}
+            </section>
+          </>
+        )}
 
         <section className="settings-card">
           <div className="setting-row">
@@ -517,4 +543,48 @@ function formatAgo(at: number): string {
   if (m < 60) return `${m} min ago`;
   const h = Math.round(m / 60);
   return `${h} h ago`;
+}
+
+const API = 'https://api.marginplayer.com';
+
+function CopyRow({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="share-code">
+      <div className="share-code-label">{label}</div>
+      <div className="share-code-box">
+        <code>{value}</code>
+        <button
+          type="button"
+          className="ghost-btn"
+          onClick={() => {
+            navigator.clipboard.writeText(value).then(() => {
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1500);
+            });
+          }}
+        >
+          {copied ? <Check size={13} /> : <Copy size={13} />}
+          <span>{copied ? 'Copied' : 'Copy'}</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Ready-to-paste codes for the public Now Playing card. */
+function ShareCodes({ userId }: { userId: string }) {
+  return (
+    <div className="share-codes">
+      <CopyRow
+        label="Website (live card)"
+        value={`<iframe src="${API}/embed/${userId}" width="400" height="110" frameborder="0" style="border-radius:18px"></iframe>`}
+      />
+      <CopyRow label="GitHub README" value={`[![Listening on Margin](${API}/card/${userId}.svg)](https://marginplayer.com)`} />
+      <CopyRow label="JSON API" value={`${API}/v1/users/${userId}/now-playing`} />
+      <a href="https://marginplayer.com/developers" target="_blank" rel="noreferrer" className="setting-link">
+        Developer docs
+      </a>
+    </div>
+  );
 }
