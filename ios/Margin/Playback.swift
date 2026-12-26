@@ -52,6 +52,9 @@ final class Playback: NSObject {
     private var lastInfoUpdate = Date.distantPast
     private var lastRemoteCommand = Date.distantPast
     private var resumeAfterInterruption = false
+    private var backgroundAt = Date.distantPast
+    private var backgroundReports = 0
+    private var lastBackgroundLog = Date.distantPast
 
     private var artwork: MPMediaItemArtwork?
     private var artworkFor: String?
@@ -143,9 +146,18 @@ final class Playback: NSObject {
         let playingChanged = playing != isPlaying
         isPlaying = playing
         updateNowPlaying(force: playingChanged)
+        if playingChanged {
+            DebugLog.add("player: \(playing ? "playing" : "paused") at \(Int(position))s\(inBackground ? " (background)" : "")")
+        }
 
         if inBackground {
+            backgroundReports += 1
+            if Date().timeIntervalSince(lastBackgroundLog) > 10 {
+                lastBackgroundLog = Date()
+                DebugLog.add("background: page alive, \(backgroundReports) reports, at \(Int(position))s, \(playing ? "playing" : "not playing")")
+            }
             if ended {
+                DebugLog.add("background: song ended, moving on by itself")
                 advance()
             } else {
                 pendingState = state
@@ -194,10 +206,15 @@ final class Playback: NSObject {
 
     @objc private func didEnterBackground() {
         inBackground = true
+        backgroundAt = Date()
+        backgroundReports = 0
+        DebugLog.add("app: background (\(isPlaying ? "playing" : "not playing") at \(Int(position))s)")
     }
 
     @objc private func willEnterForeground() {
         inBackground = false
+        DebugLog.add("app: foreground, \(backgroundReports) player reports while in background"
+            + (advancedTo.map { ", moved on to \($0)" } ?? ""))
         if let id = advancedTo { emit?("nativeAdvance", id) }
         if let state = pendingState {
             emit?("playerState", state)
@@ -211,17 +228,20 @@ final class Playback: NSObject {
         let c = MPRemoteCommandCenter.shared()
         c.playCommand.addTarget { [weak self] _ in
             self?.lastRemoteCommand = Date()
+            DebugLog.add("remote: play")
             self?.play()
             return .success
         }
         c.pauseCommand.addTarget { [weak self] _ in
             self?.lastRemoteCommand = Date()
+            DebugLog.add("remote: pause")
             self?.pause()
             return .success
         }
         c.togglePlayPauseCommand.addTarget { [weak self] _ in
             guard let self = self else { return .commandFailed }
             self.lastRemoteCommand = Date()
+            DebugLog.add("remote: play/pause")
             if self.isPlaying { self.pause() } else { self.play() }
             return .success
         }
@@ -244,12 +264,19 @@ final class Playback: NSObject {
 
     /// Buttons that went to the YouTube page's media session instead of ours.
     private func pageMediaKey(_ key: String) {
+        DebugLog.add("page media session: \(key)\(inBackground ? " (background)" : "")")
         // the same press can reach both: ours already handled it
         if Date().timeIntervalSince(lastRemoteCommand) < 0.6 { return }
-        if key == "playpause" {
-            if isPlaying { pause() } else { play() }
-        } else {
-            mediaKey(key)
+        // locking the phone can send a "pause" to the page: that's not the user
+        if inBackground && key == "pause" && Date().timeIntervalSince(backgroundAt) < 3 {
+            DebugLog.add("ignored: pause right after locking")
+            return
+        }
+        switch key {
+        case "play": play()
+        case "pause": pause()
+        case "playpause": if isPlaying { pause() } else { play() }
+        default: mediaKey(key)
         }
     }
 
@@ -268,7 +295,7 @@ final class Playback: NSObject {
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
             try AVAudioSession.sharedInstance().setActive(true)
         } catch {
-            print("[playback] audio session:", error.localizedDescription)
+            DebugLog.add("audio session error: \(error.localizedDescription)")
         }
     }
 
@@ -279,12 +306,15 @@ final class Playback: NSObject {
         else { return }
         switch type {
         case .began:
-            // a call or an alarm: pause for real, so the page doesn't try to resume
-            resumeAfterInterruption = isPlaying
-            if isPlaying { player.pause() }
+            // a call or an alarm: iOS pauses the sound itself. Margin doesn't pause
+            // on its own here (iOS also sends this in other cases, like suspending)
+            let suspended = (info[AVAudioSessionInterruptionWasSuspendedKey] as? Bool) ?? false
+            DebugLog.add("audio interruption began\(suspended ? " (app was suspended)" : "")")
+            if !suspended { resumeAfterInterruption = resumeAfterInterruption || isPlaying }
         case .ended:
             let options = (info[AVAudioSessionInterruptionOptionKey] as? UInt)
                 .map { AVAudioSession.InterruptionOptions(rawValue: $0) } ?? []
+            DebugLog.add("audio interruption ended\(options.contains(.shouldResume) ? ", should resume" : "")")
             if resumeAfterInterruption && options.contains(.shouldResume) { play() }
             resumeAfterInterruption = false
         @unknown default:
@@ -296,6 +326,7 @@ final class Playback: NSObject {
         guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
               let reason = AVAudioSession.RouteChangeReason(rawValue: raw)
         else { return }
+        DebugLog.add("audio route change: \(reason.rawValue)")
         // headphones unplugged / AirPods taken out: pause, like every music app
         if reason == .oldDeviceUnavailable {
             DispatchQueue.main.async { [weak self] in self?.pause() }

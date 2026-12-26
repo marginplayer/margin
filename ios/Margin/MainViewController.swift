@@ -15,17 +15,11 @@ final class MainViewController: UIViewController, WKScriptMessageHandlerWithRepl
         let background = UIColor(red: 0.07, green: 0.06, blue: 0.08, alpha: 1)
         view.backgroundColor = background
 
-        // the player must be in the view hierarchy to play, but nobody needs to see it
-        let playerView = playback.player.webView
-        playerView.alpha = 0.01
-        playerView.isUserInteractionEnabled = false
-        view.addSubview(playerView)
-
         let config = WKWebViewConfiguration()
         if let root = Bundle.main.url(forResource: "web", withExtension: nil) {
             config.setURLSchemeHandler(AppSchemeHandler(root: root), forURLScheme: AppSchemeHandler.scheme)
         } else {
-            print("[app] the interface (web/) is missing from the app")
+            DebugLog.add("app: the interface (web/) is missing from the app")
         }
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
         let controller = WKUserContentController()
@@ -56,8 +50,31 @@ final class MainViewController: UIViewController, WKScriptMessageHandlerWithRepl
             webView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
         ])
 
+        // the player must be in the view hierarchy to play, but nobody needs to see it.
+        // It sits on top (4 × 4 points, nearly transparent), like in the prototype.
+        let playerView = playback.player.webView
+        playerView.alpha = 0.01
+        playerView.isUserInteractionEnabled = false
+        view.addSubview(playerView)
+
         playback.emit = { [weak self] name, payload in self?.emit(name, payload) }
         webView.load(URLRequest(url: AppSchemeHandler.startURL))
+    }
+
+    // MARK: - Diagnostics: shake the phone to see the log
+
+    override var canBecomeFirstResponder: Bool { true }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        becomeFirstResponder()
+    }
+
+    override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
+        guard motion == .motionShake, presentedViewController == nil else { return }
+        let log = DebugLogViewController()
+        log.modalPresentationStyle = .fullScreen
+        present(log, animated: true)
     }
 
     /// Event for the interface (see `window.__marginNative.emit` in src/ios/bridge.ts).

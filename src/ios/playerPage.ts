@@ -18,7 +18,7 @@ import { NEUTRAL_EFFECTS } from '../types';
 type Message =
   | { type: 'ready'; url: string }
   | { type: 'state'; videoId: string; currentTime: number; duration: number; isPlaying: boolean; isBuffering: boolean; ended: boolean }
-  | { type: 'mediaKey'; key: 'playpause' | 'next' | 'prev' }
+  | { type: 'mediaKey'; key: 'play' | 'pause' | 'next' | 'prev' }
   | { type: 'log'; message: string };
 
 interface PlayerConfig {
@@ -176,14 +176,27 @@ declare global {
     const ms = navigator.mediaSession;
     if (!ms) return;
     try {
-      ms.setActionHandler('play', () => post({ type: 'mediaKey', key: 'playpause' }));
-      ms.setActionHandler('pause', () => post({ type: 'mediaKey', key: 'playpause' }));
+      ms.setActionHandler('play', () => post({ type: 'mediaKey', key: 'play' }));
+      ms.setActionHandler('pause', () => post({ type: 'mediaKey', key: 'pause' }));
       ms.setActionHandler('nexttrack', () => post({ type: 'mediaKey', key: 'next' }));
       ms.setActionHandler('previoustrack', () => post({ type: 'mediaKey', key: 'prev' }));
     } catch {
       // not supported
     }
   };
+
+  /** Diagnostics (shake the phone in the app): who paused the music, and when. */
+  const watchVideo = (v: HTMLVideoElement & { __mlog?: boolean }) => {
+    if (v.__mlog) return;
+    v.__mlog = true;
+    const describe = () =>
+      `at ${Math.round(v.currentTime)}s, page ${document.visibilityState}, ${s.userPaused ? 'paused by the user' : 'not paused by the user'}`;
+    v.addEventListener('pause', () => log(`video paused ${describe()}`));
+    v.addEventListener('play', () => log(`video play ${describe()}`));
+    v.addEventListener('stalled', () => log(`video stalled ${describe()}`));
+    v.addEventListener('error', () => log(`video error ${v.error?.code}: ${v.error?.message ?? ''}`));
+  };
+  document.addEventListener('visibilitychange', () => log(`page ${document.visibilityState}`));
 
   const report = (st: Omit<Extract<Message, { type: 'state' }>, 'type' | 'videoId'>) => {
     if (s.target) post({ type: 'state', videoId: s.target, ...st });
@@ -211,6 +224,7 @@ declare global {
       report(BUFFERING);
       return;
     }
+    watchVideo(v);
     const p = ytPlayer();
     const videoId = currentId();
 

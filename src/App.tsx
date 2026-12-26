@@ -894,7 +894,7 @@ export function App() {
 
   return (
     <QueueActionsContext.Provider value={queueActions}>
-    <div className="app-shell">
+    <div className="app-shell" data-view={view.type}>
       <div className="backdrop-layer" aria-hidden="true">
         {backdropSrc && (
           <img

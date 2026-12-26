@@ -37,7 +37,7 @@ final class HiddenPlayer: NSObject, WKScriptMessageHandler, WKNavigationDelegate
                 WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
             )
         } else {
-            print("[player] player.js is missing from the app")
+            DebugLog.add("player: player.js is missing from the app")
         }
         webView.navigationDelegate = self
         if #available(iOS 16.4, *) { webView.isInspectable = true }
@@ -109,7 +109,7 @@ final class HiddenPlayer: NSObject, WKScriptMessageHandler, WKNavigationDelegate
 
     private func run(_ script: String) {
         webView.evaluateJavaScript("(() => { if (window.__marginPlayer) { \(script); } })()") { _, error in
-            if let error = error { print("[player] script error:", error.localizedDescription) }
+            if let error = error { DebugLog.add("player script error: \(error.localizedDescription)") }
         }
     }
 
@@ -142,6 +142,7 @@ final class HiddenPlayer: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         switch type {
         case "ready":
             pageReady = true
+            DebugLog.add("player: page ready (\(webView.url?.absoluteString ?? "?"))")
             let config: [String: Any] = [
                 "target": target ?? NSNull(),
                 "userPaused": userPaused,
@@ -157,7 +158,7 @@ final class HiddenPlayer: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         case "mediaKey":
             if let key = body["key"] as? String { onMediaKey?(key) }
         case "log":
-            print("[player]", body["message"] ?? "")
+            DebugLog.add("page: \(body["message"] ?? "")")
         default:
             break
         }
@@ -170,18 +171,18 @@ final class HiddenPlayer: NSObject, WKScriptMessageHandler, WKNavigationDelegate
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        print("[player] load failed:", error.localizedDescription)
+        DebugLog.add("player: load failed: \(error.localizedDescription)")
         retryLater()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        print("[player] page failed:", error.localizedDescription)
+        DebugLog.add("player: page failed: \(error.localizedDescription)")
         retryLater()
     }
 
     /// The page's process was stopped by iOS (memory): load the song again.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        print("[player] web process ended")
+        DebugLog.add("player: web process ended, reloading")
         pageReady = false
         if let target = target { navigate(target) } else { webView.reload() }
     }
