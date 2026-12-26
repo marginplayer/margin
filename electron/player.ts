@@ -504,10 +504,15 @@ function needsChain(fx: AudioFx): boolean {
 }
 
 /**
- * Runs inside the YouTube Music page. Routes the <video> through Web Audio:
- *   video -> low shelf + sub peak (bass) -> dry / reverb -> 8D panner -> limiter -> speakers
- * The limiter keeps "ultra" bass loud without crackling. Speed uses the
- * element's own playbackRate (with or without keeping the pitch).
+ * Runs inside the YouTube Music page. Routes the <video> through Web Audio.
+ *
+ * The bass is handled on its own band, so boosting it never pushes the rest
+ * of the song down:
+ *   video ─┬─ low band (< 150 Hz): boost → sub peak → soft ceiling ─┐
+ *          └─ everything else, untouched ─────────────────────────────┴─ mix
+ *   mix → dry / reverb → 8D panner → peak limiter → speakers
+ * The two bands are split with a Linkwitz-Riley crossover, so at 0 % they sum
+ * back to the original sound. Speed uses the element's own playbackRate.
  */
 export function effectsScript(fx: AudioFx): string {
   return `
@@ -524,14 +529,34 @@ export function effectsScript(fx: AudioFx): string {
       if (!v.__mfx) {
         const ctx = window.__mfxCtx || (window.__mfxCtx = new AudioContext({ latencyHint: 'playback' }));
         const src = ctx.createMediaElementSource(v);
-        const bass = ctx.createBiquadFilter();
-        bass.type = 'lowshelf';
-        bass.frequency.value = 110;
-        const sub = ctx.createBiquadFilter();
-        sub.type = 'peaking';
-        sub.frequency.value = 55;
-        sub.Q.value = 1.1;
-        const pre = ctx.createGain();
+        const XO = 150;
+        const filt = (type, freq, q) => {
+          const f = ctx.createBiquadFilter();
+          f.type = type;
+          f.frequency.value = freq;
+          f.Q.value = q;
+          return f;
+        };
+        // crossover: two Butterworth stages per side = Linkwitz-Riley 4th order
+        const lp1 = filt('lowpass', XO, Math.SQRT1_2), lp2 = filt('lowpass', XO, Math.SQRT1_2);
+        const hp1 = filt('highpass', XO, Math.SQRT1_2), hp2 = filt('highpass', XO, Math.SQRT1_2);
+        const lowGain = ctx.createGain();
+        const sub = filt('peaking', 50, 0.9);
+        // soft ceiling for the bass band: unchanged when quiet, rounds off near full level
+        // (adds warm harmonics, so the bass is heard even on small speakers)
+        const L = 4;
+        const warmIn = ctx.createGain();
+        warmIn.gain.value = 1 / L;
+        const warmth = ctx.createWaveShaper();
+        warmth.oversample = '4x';
+        const curve = new Float32Array(4096);
+        for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(L * ((i / (curve.length - 1)) * 2 - 1));
+        warmth.curve = curve;
+        const lowOut = ctx.createGain();
+        const mix = ctx.createGain();
+        src.connect(lp1).connect(lp2).connect(lowGain).connect(sub).connect(warmIn).connect(warmth).connect(lowOut).connect(mix);
+        src.connect(hp1).connect(hp2).connect(mix);
+
         const dry = ctx.createGain();
         const wet = ctx.createGain();
         const conv = ctx.createConvolver();
@@ -550,26 +575,27 @@ export function effectsScript(fx: AudioFx): string {
         lfoDepth.gain.value = 0;
         lfo.connect(lfoDepth).connect(pan.pan);
         lfo.start();
+        // only catches peaks, so the song keeps its loudness
         const limiter = ctx.createDynamicsCompressor();
-        limiter.threshold.value = -6;
-        limiter.knee.value = 4;
+        limiter.threshold.value = -1.5;
+        limiter.knee.value = 1;
         limiter.ratio.value = 20;
-        limiter.attack.value = 0.003;
-        limiter.release.value = 0.25;
-        src.connect(bass).connect(sub).connect(pre);
-        pre.connect(dry).connect(pan);
-        pre.connect(conv).connect(wet).connect(pan);
+        limiter.attack.value = 0.002;
+        limiter.release.value = 0.12;
+        mix.connect(dry).connect(pan);
+        mix.connect(conv).connect(wet).connect(pan);
         pan.connect(limiter).connect(ctx.destination);
-        v.__mfx = { ctx, bass, sub, pre, dry, wet, lfoDepth };
+        v.__mfx = { ctx, lowGain, sub, dry, wet, lfoDepth };
       }
 
       const g = v.__mfx;
       const t = g.ctx.currentTime;
       const b = fx.bass / 100;
       const r = fx.reverb / 100;
-      g.bass.gain.setTargetAtTime(16 * b, t, 0.08);
-      g.sub.gain.setTargetAtTime(11 * b, t, 0.08);
-      g.pre.gain.setTargetAtTime(1 - 0.3 * b, t, 0.08);
+      const db = (x) => Math.pow(10, x / 20);
+      // bass: up to +18 dB on the low band, plus a sub peak; the soft ceiling keeps it clean
+      g.lowGain.gain.setTargetAtTime(db(16 * b), t, 0.06);
+      g.sub.gain.setTargetAtTime(4 * b, t, 0.06);
       g.wet.gain.setTargetAtTime(0.9 * r, t, 0.08);
       g.dry.gain.setTargetAtTime(1 - 0.35 * r, t, 0.08);
       g.lfoDepth.gain.setTargetAtTime(fx.eightD ? 0.9 : 0, t, 0.3);

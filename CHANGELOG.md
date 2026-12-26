@@ -3,6 +3,11 @@
 Each version has a short title, then what changed. The app shows these notes
 when an update is ready, and the release workflow copies them to GitHub.
 
+## 0.1.11 - Real bass, and what's new
+
+- **Bass boost rebuilt.** It now boosts only the bass, so the rest of the song keeps its volume, and every step of the slider is stronger than the last, up to a much heavier Ultra.
+- **What's new** now opens a window listing everything that changed since your version, and it shows once after each update.
+
 ## 0.1.10 - Share what you're listening to
 
 - **Now Playing card.** Turn on *Settings → Share on the web* and put a live card of the song you're playing on your website, your blog or your GitHub profile.
