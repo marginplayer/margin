@@ -184,7 +184,8 @@ export class DiscordRPCClient {
 
     const activity: Record<string, unknown> = {
       type: 2, // LISTENING
-      details: p.title.slice(0, 128),
+      // when paused, say so right after the title (keeping the suffix within Discord's 128 chars)
+      details: p.isPlaying ? p.title.slice(0, 128) : `${p.title.slice(0, 118)} (Paused)`,
       state: (p.album ? `${p.artist} · ${p.album}` : p.artist).slice(0, 128),
       instance: false,
       buttons: [
@@ -199,7 +200,7 @@ export class DiscordRPCClient {
     if (p.thumbnail && /^https?:\/\//.test(p.thumbnail)) {
       activity.assets = {
         large_image: p.thumbnail,
-        large_text: (p.album || p.title).slice(0, 128),
+        large_text: (p.isPlaying ? p.album || p.title : 'Paused').slice(0, 128),
       };
     }
 

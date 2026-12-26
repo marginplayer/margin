@@ -234,7 +234,10 @@ export function App() {
 
   // Push presence updates on track change, play/pause, duration load, or seek jump
   const lastRpcSyncRef = useRef<{ videoId: string; isPlaying: boolean; sentAt: number; pos: number } | null>(null);
+  // loading the next song isn't a pause: don't flash "(Paused)" on Discord
+  const rpcPlaying = isPlaying || isBuffering;
   useEffect(() => {
+    const isPlaying = rpcPlaying;
     if (!settings.discordRpc || !currentTrack) {
       window.marginAPI.discordClear();
       lastRpcSyncRef.current = null;
@@ -271,7 +274,7 @@ export function App() {
       currentTime,
       isPlaying,
     });
-  }, [settings.discordRpc, settings.discordHideDetails, currentTrack, isPlaying, currentTime, duration]);
+  }, [settings.discordRpc, settings.discordHideDetails, currentTrack, rpcPlaying, currentTime, duration]);
 
   // Song change notification while Margin is in the background
   useEffect(() => {
