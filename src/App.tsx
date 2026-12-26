@@ -177,7 +177,9 @@ export function App() {
     document.documentElement.setAttribute('data-theme', settings.theme);
     document.documentElement.setAttribute('data-accent', settings.accent);
     document.documentElement.setAttribute('data-motion', settings.reduceMotion ? 'reduced' : 'full');
-    const zoom = settings.interfaceScale === 'small' ? '0.9' : settings.interfaceScale === 'large' ? '1.12' : '1';
+    // (on a phone, always normal: zoom breaks the fixed bars of the phone layout)
+    const phone = document.documentElement.classList.contains('ios');
+    const zoom = phone ? '1' : settings.interfaceScale === 'small' ? '0.9' : settings.interfaceScale === 'large' ? '1.12' : '1';
     (document.getElementById('root') as HTMLElement | null)?.style.setProperty('zoom', zoom);
     try {
       localStorage.setItem(KEYS.settings, JSON.stringify(settings));
@@ -886,6 +888,40 @@ export function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [togglePlay, handleSeek, currentTime, duration, currentTrack, toggleLike, toggleShuffle, cycleRepeat]);
+
+  // Phone "back" button (Android app): close the queue, else go back to the
+  // previous screen. Returns false when there's nowhere to go back to.
+  const viewHistoryRef = useRef<AppView[]>([]);
+  const lastViewRef = useRef<AppView>(view);
+  const goingBackRef = useRef(false);
+  useEffect(() => {
+    const previous = lastViewRef.current;
+    lastViewRef.current = view;
+    if (goingBackRef.current) {
+      goingBackRef.current = false;
+      return;
+    }
+    if (JSON.stringify(previous) !== JSON.stringify(view)) {
+      viewHistoryRef.current.push(previous);
+      if (viewHistoryRef.current.length > 30) viewHistoryRef.current.shift();
+    }
+  }, [view]);
+  useEffect(() => {
+    window.__marginBack = () => {
+      if (queueOpen) {
+        setQueueOpen(false);
+        return true;
+      }
+      const previous = viewHistoryRef.current.pop();
+      if (!previous) return false;
+      goingBackRef.current = true;
+      setView(previous);
+      return true;
+    };
+    return () => {
+      delete window.__marginBack;
+    };
+  }, [queueOpen]);
 
   const activePlaylist =
     view.type === 'playlist' ? playlists.find((p) => p.id === view.id) : undefined;

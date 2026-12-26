@@ -164,10 +164,15 @@ class MainActivity : Activity(), SensorEventListener {
         sensors?.unregisterListener(this)
     }
 
-    /** "Back" leaves the app without closing it, so the music keeps playing. */
+    /**
+     * "Back" goes back in the interface (closes the queue, previous screen). On
+     * the first screen it leaves the app without closing it, so the music keeps playing.
+     */
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        moveTaskToBack(true)
+        ui.evaluateJavascript("(window.__marginBack ? window.__marginBack() : false)") { result ->
+            if (result != "true") moveTaskToBack(true)
+        }
     }
 
     override fun onDestroy() {

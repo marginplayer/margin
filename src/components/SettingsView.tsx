@@ -102,6 +102,8 @@ export function SettingsView({
   };
   const [rpcConnected, setRpcConnected] = useState(false);
   const [launchAtLogin, setLaunchAtLogin] = useState(false);
+  /** iPhone / Android app: no keyboard, no Windows options, updates come with a new build */
+  const phone = document.documentElement.classList.contains('ios');
   useEffect(() => {
     window.marginAPI.getLaunchAtLogin?.().then(setLaunchAtLogin).catch(() => {});
   }, []);
@@ -132,6 +134,7 @@ export function SettingsView({
   }, []);
 
   const updateLabel = (() => {
+    if (phone) return 'New versions come with a new build of the app.';
     switch (update.state) {
       case 'dev':
         return 'Updates are disabled in development builds.';
@@ -380,6 +383,7 @@ export function SettingsView({
 
         <h2 className="settings-section-title">Interface</h2>
         <section className="settings-card">
+          {!phone && (
           <div className="setting-row">
             <div>
               <div className="setting-title">Interface size</div>
@@ -398,6 +402,7 @@ export function SettingsView({
               ))}
             </div>
           </div>
+          )}
           {toggleRow('reduceMotion', 'Reduce motion', 'Turn off animations and moving effects.')}
           {toggleRow('homeSuggestions', 'Suggestions on Home', 'Show Trending now and Fresh releases from YouTube Music.')}
         </section>
@@ -405,7 +410,7 @@ export function SettingsView({
         <h2 className="settings-section-title">Playback</h2>
         <section className="settings-card">
           {toggleRow('openLyricsOnPlay', 'Open lyrics when a song starts', 'Jump to the Now Playing screen every time you pick a song.')}
-          {toggleRow('notifyOnTrack', 'Song change notifications', 'Show a Windows notification when the song changes while Margin is in the background.')}
+          {!phone && toggleRow('notifyOnTrack', 'Song change notifications', 'Show a Windows notification when the song changes while Margin is in the background.')}
         </section>
 
         <h2 className="settings-section-title">Privacy</h2>
@@ -414,6 +419,7 @@ export function SettingsView({
           {toggleRow('discordHideDetails', 'Hide song on Discord', 'Discord shows "Listening to music" without the title or artwork.')}
         </section>
 
+        {!phone && (<>
         <h2 className="settings-section-title">System</h2>
         <section className="settings-card">
           <div className="setting-row">
@@ -434,6 +440,7 @@ export function SettingsView({
             />
           </div>
         </section>
+        </>)}
 
         <h2 className="settings-section-title">Library</h2>
         <section className="settings-card">
@@ -508,7 +515,7 @@ export function SettingsView({
                 <span>What's new</span>
               </button>
             )}
-            {update.state === 'ready' ? (
+            {phone ? null : update.state === 'ready' ? (
               <button type="button" className="ghost-btn primary" onClick={() => window.marginAPI.installUpdate()}>
                 <RotateCw size={13} />
                 <span>Restart to update</span>
@@ -529,6 +536,7 @@ export function SettingsView({
         </section>
         {notesOpen && <WhatsNew from={null} to={version} onClose={() => setNotesOpen(false)} />}
 
+        {!phone && (
         <section className="settings-card">
           <div className="setting-row setting-row-col">
             <div className="setting-title">Keyboard shortcuts</div>
@@ -542,6 +550,7 @@ export function SettingsView({
             </div>
           </div>
         </section>
+        )}
       </div>
     </div>
   );
