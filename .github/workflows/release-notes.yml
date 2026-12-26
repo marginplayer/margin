@@ -1,0 +1,31 @@
+name: Release notes
+
+# When CHANGELOG.md changes, copy each version's notes to its GitHub release,
+# so fixing a typo or adding a line updates the release page too.
+on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Update every published release
+        run: |
+          for v in $(node scripts/release-notes.mjs --versions); do
+            if gh release view "v$v" > /dev/null 2>&1; then
+              node scripts/release-notes.mjs "$v" > notes.md
+              gh release edit "v$v" --notes-file notes.md && echo "updated v$v"
+            fi
+          done
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -661,3 +661,106 @@
   text-overflow: ellipsis;
   user-select: all;
 }
+
+/* ───── What's new ───── */
+.whatsnew-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  animation: fadeIn 0.18s ease both;
+}
+.whatsnew {
+  position: relative;
+  width: min(520px, calc(100vw - 48px));
+  max-height: min(640px, calc(100vh - 80px));
+  display: flex;
+  flex-direction: column;
+  padding: 26px 26px 18px;
+  border-radius: 26px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.85);
+  animation: popIn 0.22s var(--ease-out) both;
+}
+.whatsnew-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+}
+.whatsnew-close:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.whatsnew-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.whatsnew-title {
+  margin: 6px 0 14px;
+  font-family: var(--display);
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.whatsnew-body {
+  overflow-y: auto;
+  margin: 0 -6px;
+  padding: 0 6px;
+}
+.whatsnew-entry + .whatsnew-entry {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.whatsnew-entry h3 {
+  font-size: 16px;
+  font-weight: 750;
+  margin-bottom: 8px;
+}
+.whatsnew-entry h3 span {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.whatsnew-entry ul {
+  display: grid;
+  gap: 7px;
+  padding-left: 18px;
+}
+.whatsnew-entry li {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.whatsnew-entry li strong {
+  color: var(--text);
+}
+.whatsnew-muted {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.whatsnew-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}

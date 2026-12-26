@@ -154,22 +154,24 @@ export function installMockApi() {
     discordUpdate: () => {},
     discordClear: () => {},
     discordStatus: async () => ({ connected: false, enabled: false }),
-    getAppVersion: async () => '0.1.0-dev',
+    // ?version=0.1.5 pretends to be that version (to preview What's new)
+    getAppVersion: async () => new URLSearchParams(location.search).get('version') || '0.1.0-dev',
     getLaunchAtLogin: async () => mockLoginItem,
     setLaunchAtLogin: async (enabled) => (mockLoginItem = enabled),
     getUpdateStatus: async () => ({ state: 'dev' }),
     checkForUpdates: async () => ({ state: 'dev' }),
     installUpdate: () => {},
     openReleaseNotes: () => {},
-    // Open the page with ?update to preview the update prompt (download, then ready)
+    // Open the page with ?update (or ?update=0.1.10) to preview the update prompt (download, then ready)
     onUpdateStatus: (cb) => {
       if (!new URLSearchParams(location.search).has('update')) return () => {};
+      const target = new URLSearchParams(location.search).get('update') || '0.2.0';
       let pct = 0;
-      cb({ state: 'available', version: '0.2.0' });
+      cb({ state: 'available', version: target });
       const id = window.setInterval(() => {
         pct += 20;
         if (pct > 100) {
-          cb({ state: 'ready', version: '0.2.0' });
+          cb({ state: 'ready', version: target });
           window.clearInterval(id);
         } else cb({ state: 'downloading', percent: pct });
       }, 700);

@@ -1,6 +1,8 @@
 import { ArrowDownToLine, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { UpdateStatus } from '../types';
+import { compareVersions } from '../changelog';
+import { WhatsNew } from './WhatsNew';
 
 /**
  * Proposes new versions inside the app:
@@ -12,6 +14,21 @@ export function UpdatePrompt() {
   const [version, setVersion] = useState<string | null>(null);
   const [current, setCurrent] = useState('');
   const [dismissed, setDismissed] = useState<string | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  // after an update: show what changed once, on the first launch of the new version
+  const [justUpdated, setJustUpdated] = useState<{ from: string; to: string } | null>(null);
+
+  useEffect(() => {
+    window.marginAPI
+      .getAppVersion()
+      .then((v) => {
+        if (!/^\d+\.\d+\.\d+$/.test(v)) return;
+        const seen = localStorage.getItem('margin_seen_version');
+        localStorage.setItem('margin_seen_version', v);
+        if (seen && compareVersions(v, seen) > 0) setJustUpdated({ from: seen, to: v });
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     window.marginAPI.getAppVersion().then(setCurrent).catch(() => {});
@@ -25,7 +42,27 @@ export function UpdatePrompt() {
 
   const downloading = status.state === 'available' || status.state === 'downloading';
   const ready = status.state === 'ready';
+
+  if (justUpdated) {
+    return <WhatsNew from={justUpdated.from} to={justUpdated.to} onClose={() => setJustUpdated(null)} />;
+  }
   if (!version || (!downloading && !ready)) return null;
+  if (notesOpen) {
+    return (
+      <WhatsNew
+        from={current || null}
+        to={version}
+        onClose={() => setNotesOpen(false)}
+        footer={
+          ready && (
+            <button type="button" className="update-primary" onClick={() => window.marginAPI.installUpdate()}>
+              Install &amp; restart
+            </button>
+          )
+        }
+      />
+    );
+  }
   // "Later" hides the card for this phase; it comes back once the download is ready
   if (dismissed === `${status.state === 'ready' ? 'ready' : 'dl'}:${version}`) return null;
 
@@ -59,7 +96,7 @@ export function UpdatePrompt() {
           <button
             type="button"
             className="update-link"
-            onClick={() => window.marginAPI.openReleaseNotes(version)}
+            onClick={() => setNotesOpen(true)}
           >
             What's new
           </button>

@@ -1,0 +1,66 @@
+# What's new in Margin
+
+Each version has a short title, then what changed. The app shows these notes
+when an update is ready, and the release workflow copies them to GitHub.
+
+## 0.1.10 - Share what you're listening to
+
+- **Now Playing card.** Turn on *Settings → Share on the web* and put a live card of the song you're playing on your website, your blog or your GitHub profile.
+- Three ready-to-copy codes: a live card for websites (dark or light), an image for GitHub READMEs, and a JSON API for developers.
+- Off by default. Private sessions are never shared, and turning it off deletes the data from Margin's server.
+
+## 0.1.9 - Sound effects
+
+- **New sound effects button** in the player bar.
+- **Bass boost** from light to ultra, without crackling.
+- **Slowed**, **sped up** and **reverb**, with presets like *Slowed + reverb*.
+- **8D audio**: the sound slowly turns around your head (best with headphones).
+- *Keep pitch* lets you slow a song down without lowering the voice.
+- Your effects stay on across songs and restarts.
+
+## 0.1.8 - Get Margin on Discord
+
+- Your Discord status now has a **Get Margin** button that opens marginplayer.com, so friends can get the app in one click.
+
+## 0.1.7 - Paused on Discord
+
+- Discord shows **(Paused)** when the music is paused, and the timer stops.
+- Long song titles no longer spill over the next card on Home.
+
+## 0.1.6 - A radio that learns from you
+
+- **Margin Radio** is now endless and adapts as you listen: songs you finish or like bring more of that style, songs you skip bring less. Two skips in a row and it changes direction.
+- It never repeats a song and keeps some room for new artists.
+- **Home is much longer**: more from your favourite artists, similar artists, mood cards, on repeat, your playlists, recommended, trending and fresh releases.
+- Covers never show as broken images anymore.
+- **New settings**: interface size, reduce motion, private session, open lyrics on play, song notifications, hide the song on Discord, open Margin when Windows starts.
+
+## 0.1.5 - A brand new look
+
+- **Full redesign**: bigger tactile buttons, a floating player, and a background tinted by the artwork of the song you're playing.
+- **New Home** with shelves: Margin Radio, moods, mixes made for you, your artists and more.
+- New accent colours: Rose, Flame and Violet.
+
+## 0.1.4 - Sign in with Discord
+
+- **Optional Discord account**: sign in to sync your liked songs, playlists and history between your computers.
+- Your library now stays when you restart Margin.
+- You can delete your account and its data at any time from Settings.
+
+## 0.1.3 - Clean exit
+
+- Closing Margin now quits it completely, so your Discord status clears right away.
+
+## 0.1.2 - New Home and updates
+
+- Redesigned Home page.
+- Margin now updates itself: a card tells you when a new version is ready.
+
+## 0.1.1 - Playback fix
+
+- Fixed songs stopping after 60 seconds.
+- Your Discord status can link to Margin.
+
+## 0.1.0 - First release
+
+- Plays YouTube Music with word-by-word synced lyrics, in a clean desktop app.
