@@ -1,0 +1,27 @@
+# Generated into an Xcode project by XcodeGen on GitHub's Mac runners.
+name: MarginProto
+options:
+  bundleIdPrefix: com.marginplayer
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  MarginProto:
+    type: application
+    platform: iOS
+    sources: [MarginProto]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.marginplayer.proto
+        PRODUCT_NAME: MarginProto
+        MARKETING_VERSION: 0.0.1
+        CURRENT_PROJECT_VERSION: 1
+        SWIFT_VERSION: 5.0
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGNING_ALLOWED: NO
+    info:
+      path: MarginProto/Info.plist
+      properties:
+        CFBundleDisplayName: Margin (prototype)
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

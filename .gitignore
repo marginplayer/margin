@@ -10,3 +10,10 @@ android/.gradle/
 android/build/
 android/app/build/
 android/local.properties
+
+# iPhone prototype (generated on GitHub's Mac runners)
+ios/MarginProto.xcodeproj/
+ios/MarginProto/Info.plist
+ios/build/
+ios/Payload/
+ios/*.ipa
