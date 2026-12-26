@@ -3,6 +3,12 @@
 Each version has a short title, then what changed. The app shows these notes
 when an update is ready, and the release workflow copies them to GitHub.
 
+## 0.1.13 - Rewind 2026
+
+- **Rewind**: your year in music. Minutes listened, your song of the year, your top 5 artists and top 10 songs, and a few numbers about how you listen. Open it from the card on *Home* (in December and January).
+- *Play your top 10* plays your most played songs of the year as a list.
+- Margin now counts your plays per year, so next year's Rewind will be just as accurate. With library sync, plays from all your computers are counted.
+
 ## 0.1.12 - What's new, any time
 
 - **What's new** button in *Settings*, next to the version number: see what changed in Margin whenever you want.
