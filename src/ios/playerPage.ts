@@ -189,14 +189,14 @@ declare global {
   const watchVideo = (v: HTMLVideoElement & { __mlog?: boolean }) => {
     if (v.__mlog) return;
     v.__mlog = true;
+    // (the page always says "visible": see alwaysVisibleScript in HiddenPlayer.swift)
     const describe = () =>
-      `at ${Math.round(v.currentTime)}s, page ${document.visibilityState}, ${s.userPaused ? 'paused by the user' : 'not paused by the user'}`;
+      `at ${Math.round(v.currentTime)}s, ${s.userPaused ? 'paused by the user' : 'not paused by the user'}`;
     v.addEventListener('pause', () => log(`video paused ${describe()}`));
     v.addEventListener('play', () => log(`video play ${describe()}`));
     v.addEventListener('stalled', () => log(`video stalled ${describe()}`));
     v.addEventListener('error', () => log(`video error ${v.error?.code}: ${v.error?.message ?? ''}`));
   };
-  document.addEventListener('visibilitychange', () => log(`page ${document.visibilityState}`));
 
   const report = (st: Omit<Extract<Message, { type: 'state' }>, 'type' | 'videoId'>) => {
     if (s.target) post({ type: 'state', videoId: s.target, ...st });

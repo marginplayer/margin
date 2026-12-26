@@ -31,6 +31,9 @@ final class HiddenPlayer: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         super.init()
 
         controller.add(self, name: "player")
+        controller.addUserScript(
+            WKUserScript(source: Self.alwaysVisibleScript, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        )
         if let url = Bundle.main.url(forResource: "player", withExtension: "js"),
            let source = try? String(contentsOf: url, encoding: .utf8) {
             controller.addUserScript(
@@ -42,6 +45,23 @@ final class HiddenPlayer: NSObject, WKScriptMessageHandler, WKNavigationDelegate
         webView.navigationDelegate = self
         if #available(iOS 16.4, *) { webView.isInspectable = true }
     }
+
+    /// YouTube stops the song as soon as its page is hidden (phone locked, app in
+    /// the background). Before YouTube's own code runs, the page is made to
+    /// always look visible, as the desktop app's hidden window does.
+    private static let alwaysVisibleScript = """
+    (() => {
+      const props = { hidden: false, webkitHidden: false, visibilityState: 'visible', webkitVisibilityState: 'visible' };
+      for (const [name, value] of Object.entries(props)) {
+        try { Object.defineProperty(Document.prototype, name, { get: () => value, configurable: true }); } catch (e) {}
+      }
+      const stop = (e) => e.stopImmediatePropagation();
+      for (const type of ['visibilitychange', 'webkitvisibilitychange']) {
+        window.addEventListener(type, stop, true);
+        document.addEventListener(type, stop, true);
+      }
+    })();
+    """
 
     // MARK: - Controls
 

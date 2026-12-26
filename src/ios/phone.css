@@ -121,7 +121,7 @@ html.ios .player-center {
   min-width: 0;
 }
 html.ios .player-buttons {
-  gap: 4px;
+  gap: 8px;
 }
 /* shuffle, previous, repeat: on the lyrics page */
 html.ios .player-buttons .ctrl-subtle,
@@ -259,8 +259,13 @@ html.ios [data-view='lyrics'] .player-center {
   flex-direction: column-reverse;
   gap: 6px;
 }
+/* five equal columns, each button centered in its own: even spacing */
 html.ios [data-view='lyrics'] .player-buttons {
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  justify-items: center;
+  align-items: center;
+  width: 100%;
   gap: 0;
 }
 html.ios [data-view='lyrics'] .player-buttons > * {

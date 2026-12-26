@@ -75,7 +75,15 @@ final class Playback: NSObject {
         nc.addObserver(self, selector: #selector(audioRouteChange(_:)),
                        name: AVAudioSession.routeChangeNotification, object: nil)
 
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        // Once, before anything plays (like the prototype). Activating it again
+        // later interrupts the audio of the YouTube page (WebKit has its own
+        // session): the two would keep cutting each other off.
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            DebugLog.add("audio session error: \(error.localizedDescription)")
+        }
         setupRemoteCommands()
         player.warmUp()
     }
@@ -90,7 +98,6 @@ final class Playback: NSObject {
     }
 
     func load(_ videoId: String) {
-        activateAudioSession()
         if advancedTo == videoId {
             // the interface catching up with a song already playing
             advancedTo = nil
@@ -103,7 +110,6 @@ final class Playback: NSObject {
     }
 
     func play() {
-        activateAudioSession()
         player.play()
     }
 
@@ -199,7 +205,6 @@ final class Playback: NSObject {
         pendingState = nil
         position = 0
         duration = track.duration
-        activateAudioSession()
         player.load(track.videoId)
         updateNowPlaying(force: true)
     }
@@ -287,15 +292,6 @@ final class Playback: NSObject {
             advance()
         } else if key == "prev" {
             goBack()
-        }
-    }
-
-    private func activateAudioSession() {
-        do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
-            try AVAudioSession.sharedInstance().setActive(true)
-        } catch {
-            DebugLog.add("audio session error: \(error.localizedDescription)")
         }
     }
 
