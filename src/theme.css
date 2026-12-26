@@ -492,3 +492,135 @@
   font-weight: 800;
   letter-spacing: -0.02em;
 }
+
+/* ───── Sound effects menu ───── */
+.fx-wrap .icon-toggle {
+  position: relative;
+}
+.fx-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-elevated);
+  pointer-events: none;
+}
+.fx-menu {
+  background: var(--bg-elevated);
+  top: auto;
+  bottom: calc(100% + 12px);
+  right: -60px;
+  width: 300px;
+  padding: 14px;
+}
+.fx-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.fx-head .picker-title {
+  margin: 0;
+  padding: 0;
+}
+.fx-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.fx-reset:hover {
+  color: var(--text);
+}
+.fx-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.fx-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+.fx-chip:hover {
+  color: var(--text);
+}
+.fx-chip:active {
+  transform: translateY(1px);
+}
+.fx-chip.on {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--primary-btn-fg, #fff);
+  box-shadow: 0 3px 0 var(--accent-edge);
+}
+.fx-slider {
+  display: block;
+  margin-bottom: 12px;
+}
+.fx-slider-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 7px;
+}
+.fx-slider-head strong {
+  color: var(--text);
+  font-weight: 700;
+}
+.fx-slider input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+}
+.fx-slider input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.fx-toggles {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.fx-toggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text-secondary);
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+}
+.fx-toggle.on {
+  color: var(--text);
+}
+.fx-toggle .toggle-switch {
+  transform: scale(0.8);
+  flex-shrink: 0;
+  pointer-events: none;
+}

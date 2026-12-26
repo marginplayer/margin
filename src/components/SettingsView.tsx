@@ -1,6 +1,6 @@
 import { Download, LogOut, Moon, RefreshCw, RotateCw, Sun, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { AccentTheme, UpdateStatus } from '../types';
+import type { AccentTheme, UpdateStatus, AudioEffects } from '../types';
 import { useAccount } from '../useAccount';
 import { clearSyncBase, useSyncStatus } from '../useLibrarySync';
 import { DiscordIcon } from './DiscordIcon';
@@ -25,6 +25,8 @@ export interface AppSettings {
   discordHideDetails: boolean;
   /** Trending and new releases shelves on the home page */
   homeSuggestions: boolean;
+  /** Sound effects (bass boost, slowed, reverb, 8D) */
+  audioFx: AudioEffects;
 }
 
 interface SettingsViewProps {

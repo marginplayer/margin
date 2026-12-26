@@ -40,6 +40,7 @@ export class HiddenYTMusicPlayer {
   private endedSent = false;
   private lastMediaHookAt = 0;
   private warmPromise: Promise<void> | null = null;
+  private fx: AudioFx = { bass: 0, speed: 1, keepPitch: false, reverb: 0, eightD: false };
 
   constructor(onState: (state: PlayerState) => void, onMediaKey: (key: MediaKey) => void) {
     this.onState = onState;
@@ -93,7 +94,10 @@ export class HiddenYTMusicPlayer {
         return;
       }
       this.lastMediaHookAt = 0;
-      if (currentUrl.includes('/watch')) this.applyVolumeAndPlay();
+      if (currentUrl.includes('/watch')) {
+        this.applyVolumeAndPlay();
+        this.applyEffects();
+      }
     });
 
     this.win.on('closed', () => {
@@ -214,7 +218,14 @@ export class HiddenYTMusicPlayer {
           if (Math.abs(v.volume - ${this.desiredVolume}) > 0.01) v.volume = ${this.desiredVolume};
           if (v.muted !== ${this.desiredMuted}) v.muted = ${this.desiredMuted};
 
+          // Sound effects: speed is re-applied (YouTube resets it on each track),
+          // and the effect chain is reported missing when the page swapped its <video>
+          if (v.preservesPitch !== ${this.fx.keepPitch}) v.preservesPitch = ${this.fx.keepPitch};
+          if (Math.abs(v.playbackRate - ${this.fx.speed}) > 0.001) v.playbackRate = ${this.fx.speed};
+          const fxMissing = ${needsChain(this.fx)} && !v.__mfx;
+
           return {
+            fxMissing,
             videoId,
             currentTime: Number.isFinite(v.currentTime) ? v.currentTime : 0,
             duration: Number.isFinite(v.duration) ? v.duration : 0,
@@ -225,7 +236,7 @@ export class HiddenYTMusicPlayer {
           };
         })();
       `)) as
-        | ({ ad?: boolean; videoId: string | null; err?: string | null } & Partial<PlayerState>)
+        | ({ ad?: boolean; videoId: string | null; err?: string | null; fxMissing?: boolean } & Partial<PlayerState>)
         | null;
 
       // A newer load started while this poll was in flight
@@ -237,6 +248,7 @@ export class HiddenYTMusicPlayer {
       }
 
       if (state.err) console.log('[ytm-player] video error:', state.err);
+      if (state.fxMissing) this.applyEffects();
 
       const onTarget = state.videoId === expectedId;
       const inGrace = Date.now() - this.loadRequestedAt < 4000;
@@ -428,6 +440,27 @@ export class HiddenYTMusicPlayer {
       .catch(() => {});
   }
 
+  /** Bass boost, speed, reverb and 8D, applied live to the playing song. */
+  setEffects(fx: Partial<AudioFx>) {
+    const n = (x: unknown, min: number, max: number, d: number) => {
+      const v = Number(x);
+      return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : d;
+    };
+    this.fx = {
+      bass: n(fx?.bass, 0, 100, 0),
+      speed: n(fx?.speed, 0.5, 1.5, 1),
+      keepPitch: Boolean(fx?.keepPitch),
+      reverb: n(fx?.reverb, 0, 100, 0),
+      eightD: Boolean(fx?.eightD),
+    };
+    this.applyEffects();
+  }
+
+  private applyEffects() {
+    if (!this.win || this.win.isDestroyed()) return;
+    this.win.webContents.executeJavaScript(effectsScript(this.fx)).catch(() => {});
+  }
+
   destroy() {
     this.stopPolling();
     if (this.win && !this.win.isDestroyed()) {
@@ -454,5 +487,94 @@ function mediaSessionHookScript(): string {
         ms.setActionHandler('previoustrack', () => console.log(${p} + 'prev'));
       }
     } catch (e) {}
+  `;
+}
+
+export interface AudioFx {
+  bass: number;
+  speed: number;
+  keepPitch: boolean;
+  reverb: number;
+  eightD: boolean;
+}
+
+/** The Web Audio chain is only built once an effect that needs it is turned on. */
+function needsChain(fx: AudioFx): boolean {
+  return fx.bass > 0 || fx.reverb > 0 || fx.eightD;
+}
+
+/**
+ * Runs inside the YouTube Music page. Routes the <video> through Web Audio:
+ *   video -> low shelf + sub peak (bass) -> dry / reverb -> 8D panner -> limiter -> speakers
+ * The limiter keeps "ultra" bass loud without crackling. Speed uses the
+ * element's own playbackRate (with or without keeping the pitch).
+ */
+export function effectsScript(fx: AudioFx): string {
+  return `
+    (() => {
+      const fx = ${JSON.stringify(fx)};
+      const v = document.querySelector('video');
+      if (!v) return false;
+      v.preservesPitch = fx.keepPitch;
+      if (Math.abs(v.playbackRate - fx.speed) > 0.001) v.playbackRate = fx.speed;
+
+      const wanted = ${needsChain(fx)};
+      if (!v.__mfx && !wanted) return true;
+
+      if (!v.__mfx) {
+        const ctx = window.__mfxCtx || (window.__mfxCtx = new AudioContext({ latencyHint: 'playback' }));
+        const src = ctx.createMediaElementSource(v);
+        const bass = ctx.createBiquadFilter();
+        bass.type = 'lowshelf';
+        bass.frequency.value = 110;
+        const sub = ctx.createBiquadFilter();
+        sub.type = 'peaking';
+        sub.frequency.value = 55;
+        sub.Q.value = 1.1;
+        const pre = ctx.createGain();
+        const dry = ctx.createGain();
+        const wet = ctx.createGain();
+        const conv = ctx.createConvolver();
+        // generated "room": stereo noise fading out over 3 s
+        const len = Math.floor(ctx.sampleRate * 3);
+        const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (let c = 0; c < 2; c++) {
+          const d = ir.getChannelData(c);
+          for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+        }
+        conv.buffer = ir;
+        const pan = ctx.createStereoPanner();
+        const lfo = ctx.createOscillator();
+        lfo.frequency.value = 0.11;
+        const lfoDepth = ctx.createGain();
+        lfoDepth.gain.value = 0;
+        lfo.connect(lfoDepth).connect(pan.pan);
+        lfo.start();
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -6;
+        limiter.knee.value = 4;
+        limiter.ratio.value = 20;
+        limiter.attack.value = 0.003;
+        limiter.release.value = 0.25;
+        src.connect(bass).connect(sub).connect(pre);
+        pre.connect(dry).connect(pan);
+        pre.connect(conv).connect(wet).connect(pan);
+        pan.connect(limiter).connect(ctx.destination);
+        v.__mfx = { ctx, bass, sub, pre, dry, wet, lfoDepth };
+      }
+
+      const g = v.__mfx;
+      const t = g.ctx.currentTime;
+      const b = fx.bass / 100;
+      const r = fx.reverb / 100;
+      g.bass.gain.setTargetAtTime(16 * b, t, 0.08);
+      g.sub.gain.setTargetAtTime(11 * b, t, 0.08);
+      g.pre.gain.setTargetAtTime(1 - 0.3 * b, t, 0.08);
+      g.wet.gain.setTargetAtTime(0.9 * r, t, 0.08);
+      g.dry.gain.setTargetAtTime(1 - 0.35 * r, t, 0.08);
+      g.lfoDepth.gain.setTargetAtTime(fx.eightD ? 0.9 : 0, t, 0.3);
+      if (g.ctx.state === 'suspended') g.ctx.resume().catch(() => {});
+      return true;
+    })();
   `;
 }

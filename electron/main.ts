@@ -212,6 +212,7 @@ app.whenReady().then(() => {
   ipcMain.handle('player:seek', (_event, seconds: number) => ytPlayer?.seekTo(seconds));
   ipcMain.on('player:volume', (_event, volume: number) => ytPlayer?.setVolume(volume));
   ipcMain.on('player:muted', (_event, muted: boolean) => ytPlayer?.setMuted(muted));
+  ipcMain.on('player:effects', (_event, fx) => ytPlayer?.setEffects(fx));
 
   ipcMain.on('discord:configure', (_event, enabled: boolean, clientId: string) =>
     discordRpc.configure(enabled, clientId)

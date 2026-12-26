@@ -20,6 +20,7 @@ const api: MarginAPI = {
   playerSeek: (seconds) => ipcRenderer.invoke('player:seek', seconds),
   playerSetVolume: (volume) => ipcRenderer.send('player:volume', volume),
   playerSetMuted: (muted) => ipcRenderer.send('player:muted', muted),
+  playerSetEffects: (fx) => ipcRenderer.send('player:effects', fx),
   onPlayerState: (callback: (state: PlayerState) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, state: PlayerState) => callback(state);
     ipcRenderer.on('player:state', listener);

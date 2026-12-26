@@ -15,7 +15,7 @@ import type { Library } from './librarySync';
 import { useLibrarySync } from './useLibrarySync';
 import { useAccount } from './useAccount';
 import type { SleepTimer } from './components/SleepTimerMenu';
-import type { LyricsResult, PlayStats, RepeatMode, Track } from './types';
+import { NEUTRAL_EFFECTS, type LyricsResult, type PlayStats, type RepeatMode, type Track } from './types';
 import { Artwork } from './components/Artwork';
 import { artistKey, loadTaste, recordLike, recordListen, saveTaste, seedTaste } from './taste';
 import { newRadioState, noteRadioSignal, refillRadio, startRadio, type RadioState } from './radio';
@@ -60,6 +60,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   privateSession: false,
   discordHideDetails: false,
   homeSuggestions: true,
+  audioFx: NEUTRAL_EFFECTS,
 };
 
 const fetchRelated = (videoId: string) => window.marginAPI.getRelatedTracks(videoId);
@@ -93,7 +94,7 @@ export function App() {
     } catch {
       // ignore
     }
-    return { ...DEFAULT_SETTINGS, ...saved };
+    return { ...DEFAULT_SETTINGS, ...saved, audioFx: { ...NEUTRAL_EFFECTS, ...(saved.audioFx ?? {}) } };
   });
 
   const settingsRef = useRef(settings);
@@ -299,6 +300,11 @@ export function App() {
   const updateSettings = useCallback((patch: Partial<AppSettings>) => {
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
+
+  // Sound effects follow the setting, live
+  useEffect(() => {
+    window.marginAPI.playerSetEffects(settings.audioFx);
+  }, [settings.audioFx]);
 
   const toggleLike = useCallback(
     (track: Track) => {
@@ -1189,6 +1195,8 @@ export function App() {
         }
         onToggleQueue={() => setQueueOpen((o) => !o)}
         sleepTimer={sleepTimer}
+        effects={settings.audioFx}
+        onEffectsChange={(audioFx) => updateSettings({ audioFx })}
         onSleepTimerChange={(t) => {
           setSleepTimer(t);
           showToast(

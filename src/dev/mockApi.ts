@@ -144,6 +144,7 @@ export function installMockApi() {
     },
     playerSetVolume: () => {},
     playerSetMuted: () => {},
+    playerSetEffects: () => {},
     onPlayerState: (cb) => {
       listeners.add(cb);
       return () => listeners.delete(cb);

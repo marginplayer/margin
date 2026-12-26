@@ -93,6 +93,8 @@ export interface MarginAPI {
   playerSeek: (seconds: number) => Promise<void>;
   playerSetVolume: (volume: number) => void;
   playerSetMuted: (muted: boolean) => void;
+  /** Sound effects applied to the playing song (bass, speed, reverb, 8D). */
+  playerSetEffects: (fx: AudioEffects) => void;
   onPlayerState: (callback: (state: PlayerState) => void) => () => void;
   /** Hardware media keys (play/pause, next, previous) forwarded from the main process. */
   onMediaKey: (callback: (key: MediaKey) => void) => () => void;
@@ -133,3 +135,19 @@ declare global {
     marginAPI: MarginAPI;
   }
 }
+
+/** Sound effects, applied live in the player. */
+export interface AudioEffects {
+  /** Bass boost, 0 (off) to 100 (ultra) */
+  bass: number;
+  /** Playback speed, 0.7 to 1.3 (1 = normal) */
+  speed: number;
+  /** Keep the original pitch when the speed changes (off = slowed / nightcore sound) */
+  keepPitch: boolean;
+  /** Reverb amount, 0 to 100 */
+  reverb: number;
+  /** Sound slowly turning around your head */
+  eightD: boolean;
+}
+
+export const NEUTRAL_EFFECTS: AudioEffects = { bass: 0, speed: 1, keepPitch: false, reverb: 0, eightD: false };

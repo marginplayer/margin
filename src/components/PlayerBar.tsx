@@ -15,10 +15,11 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useState } from 'react';
-import type { RepeatMode, Track } from '../types';
+import type { AudioEffects, RepeatMode, Track } from '../types';
 import { formatTime } from '../utils/color';
 import { SleepTimerMenu, type SleepTimer } from './SleepTimerMenu';
 import { Artwork } from './Artwork';
+import { EffectsMenu } from './EffectsMenu';
 
 interface PlayerBarProps {
   currentTrack: Track | null;
@@ -46,6 +47,8 @@ interface PlayerBarProps {
   onToggleQueue: () => void;
   sleepTimer: SleepTimer;
   onSleepTimerChange: (next: SleepTimer) => void;
+  effects: AudioEffects;
+  onEffectsChange: (next: AudioEffects) => void;
 }
 
 export function PlayerBar({
@@ -74,6 +77,8 @@ export function PlayerBar({
   onToggleQueue,
   sleepTimer,
   onSleepTimerChange,
+  effects,
+  onEffectsChange,
 }: PlayerBarProps) {
   const effectiveDuration = duration > 0 ? duration : currentTrack?.duration ?? 0;
   const progress =
@@ -236,6 +241,8 @@ export function PlayerBar({
         >
           <ListMusic size={16} />
         </button>
+
+        <EffectsMenu value={effects} onChange={onEffectsChange} />
 
         <SleepTimerMenu value={sleepTimer} onChange={onSleepTimerChange} />
 
