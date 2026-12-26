@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Margin" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/margin_background</item>
+        <item name="android:colorBackground">@color/margin_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/margin_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">@color/margin_pink</item>
+    </style>
+</resources>

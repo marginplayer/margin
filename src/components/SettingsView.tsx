@@ -102,6 +102,9 @@ export function SettingsView({
   };
   const [rpcConnected, setRpcConnected] = useState(false);
   const [launchAtLogin, setLaunchAtLogin] = useState(false);
+  /** iPhone / Android app: no keyboard, no Windows options, updates come with a new build */
+  const phone = document.documentElement.classList.contains('ios');
+  const iPhone = phone && !document.documentElement.classList.contains('android');
   useEffect(() => {
     window.marginAPI.getLaunchAtLogin?.().then(setLaunchAtLogin).catch(() => {});
   }, []);
@@ -144,7 +147,9 @@ export function SettingsView({
       case 'downloading':
         return `Downloading update... ${update.percent}%`;
       case 'ready':
-        return `Version ${update.version} is ready to install.`;
+        return iPhone
+          ? `Version ${update.version} is out. Download it and install it with Sideloadly.`
+          : `Version ${update.version} is ready to install.`;
       case 'error':
         return `Could not check for updates: ${update.message}`;
       default:
@@ -193,10 +198,12 @@ export function SettingsView({
                 <div className="setting-title">Account</div>
                 <div className="setting-desc">
                   {loginPhase === 'waiting'
-                    ? 'Finish signing in on the Discord page that opened in your browser.'
+                    ? phone
+                      ? 'Finish signing in on the Discord page.'
+                      : 'Finish signing in on the Discord page that opened in your browser.'
                     : loginPhase === 'error'
                       ? 'Sign-in did not finish. Try again.'
-                      : 'Optional. Sign in with Discord to keep your liked songs, playlists and history in sync across computers.'}
+                      : `Optional. Sign in with Discord to keep your liked songs, playlists and history in sync across ${phone ? 'your phone and computers' : 'computers'}.`}
                 </div>
               </div>
             )}
@@ -221,7 +228,7 @@ export function SettingsView({
               <div>
                 <div className="setting-title">Delete account</div>
                 <div className="setting-desc">
-                  Erases your library from Margin's servers. It stays on this computer.{' '}
+                  Erases your library from Margin's servers. It stays on this {phone ? 'phone' : 'computer'}.{' '}
                   <a href="https://marginplayer.com/privacy" target="_blank" rel="noreferrer" className="setting-link">
                     Privacy
                   </a>
@@ -380,6 +387,7 @@ export function SettingsView({
 
         <h2 className="settings-section-title">Interface</h2>
         <section className="settings-card">
+          {!phone && (
           <div className="setting-row">
             <div>
               <div className="setting-title">Interface size</div>
@@ -398,6 +406,7 @@ export function SettingsView({
               ))}
             </div>
           </div>
+          )}
           {toggleRow('reduceMotion', 'Reduce motion', 'Turn off animations and moving effects.')}
           {toggleRow('homeSuggestions', 'Suggestions on Home', 'Show Trending now and Fresh releases from YouTube Music.')}
         </section>
@@ -405,7 +414,7 @@ export function SettingsView({
         <h2 className="settings-section-title">Playback</h2>
         <section className="settings-card">
           {toggleRow('openLyricsOnPlay', 'Open lyrics when a song starts', 'Jump to the Now Playing screen every time you pick a song.')}
-          {toggleRow('notifyOnTrack', 'Song change notifications', 'Show a Windows notification when the song changes while Margin is in the background.')}
+          {!phone && toggleRow('notifyOnTrack', 'Song change notifications', 'Show a Windows notification when the song changes while Margin is in the background.')}
         </section>
 
         <h2 className="settings-section-title">Privacy</h2>
@@ -414,6 +423,7 @@ export function SettingsView({
           {toggleRow('discordHideDetails', 'Hide song on Discord', 'Discord shows "Listening to music" without the title or artwork.')}
         </section>
 
+        {!phone && (<>
         <h2 className="settings-section-title">System</h2>
         <section className="settings-card">
           <div className="setting-row">
@@ -434,6 +444,7 @@ export function SettingsView({
             />
           </div>
         </section>
+        </>)}
 
         <h2 className="settings-section-title">Library</h2>
         <section className="settings-card">
@@ -511,7 +522,7 @@ export function SettingsView({
             {update.state === 'ready' ? (
               <button type="button" className="ghost-btn primary" onClick={() => window.marginAPI.installUpdate()}>
                 <RotateCw size={13} />
-                <span>Restart to update</span>
+                <span>{iPhone ? 'Download' : phone ? 'Install' : 'Restart to update'}</span>
               </button>
             ) : (
               <button
@@ -529,6 +540,7 @@ export function SettingsView({
         </section>
         {notesOpen && <WhatsNew from={null} to={version} onClose={() => setNotesOpen(false)} />}
 
+        {!phone && (
         <section className="settings-card">
           <div className="setting-row setting-row-col">
             <div className="setting-title">Keyboard shortcuts</div>
@@ -542,6 +554,7 @@ export function SettingsView({
             </div>
           </div>
         </section>
+        )}
       </div>
     </div>
   );

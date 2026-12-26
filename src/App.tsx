@@ -179,7 +179,9 @@ export function App() {
     document.documentElement.setAttribute('data-theme', settings.theme);
     document.documentElement.setAttribute('data-accent', settings.accent);
     document.documentElement.setAttribute('data-motion', settings.reduceMotion ? 'reduced' : 'full');
-    const zoom = settings.interfaceScale === 'small' ? '0.9' : settings.interfaceScale === 'large' ? '1.12' : '1';
+    // (on a phone, always normal: zoom breaks the fixed bars of the phone layout)
+    const phone = document.documentElement.classList.contains('ios');
+    const zoom = phone ? '1' : settings.interfaceScale === 'small' ? '0.9' : settings.interfaceScale === 'large' ? '1.12' : '1';
     (document.getElementById('root') as HTMLElement | null)?.style.setProperty('zoom', zoom);
     try {
       localStorage.setItem(KEYS.settings, JSON.stringify(settings));
@@ -818,6 +820,40 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [currentTrack, queue]);
 
+  // iPhone: the app gets the songs coming next, so the music keeps going while
+  // the phone is locked (the interface is asleep then)
+  useEffect(() => {
+    const api = window.marginAPI;
+    if (!api.nativeQueue) return;
+    if (!currentTrack) {
+      api.nativeQueue(null, [], false);
+      return;
+    }
+    const idx = queue.findIndex((t) => t.videoId === currentTrack.videoId);
+    let upNext: Track[] = [];
+    if (shuffle && queue.length > 1) {
+      upNext = queue.filter((t) => t.videoId !== currentTrack.videoId);
+      for (let i = upNext.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [upNext[i], upNext[j]] = [upNext[j], upNext[i]];
+      }
+    } else if (idx >= 0) {
+      upNext = queue.slice(idx + 1);
+      if (repeatMode === 'all') upNext = upNext.concat(queue.slice(0, idx + 1));
+    }
+    api.nativeQueue(currentTrack, upNext.slice(0, 30), repeatMode === 'one');
+  }, [currentTrack, queue, shuffle, repeatMode]);
+
+  // iPhone: catch up with the song the app moved on to while the phone was locked
+  const nativeAdvanceRef = useRef((_videoId: string) => {});
+  nativeAdvanceRef.current = (videoId: string) => {
+    const track = queue.find((t) => t.videoId === videoId);
+    if (track && track.videoId !== currentTrack?.videoId) playTrack(track);
+  };
+  useEffect(() => {
+    return window.marginAPI.onNativeAdvance?.((videoId) => nativeAdvanceRef.current(videoId));
+  }, []);
+
   // Rich global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -858,6 +894,40 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [togglePlay, handleSeek, currentTime, duration, currentTrack, toggleLike, toggleShuffle, cycleRepeat]);
 
+  // Phone "back" button (Android app): close the queue, else go back to the
+  // previous screen. Returns false when there's nowhere to go back to.
+  const viewHistoryRef = useRef<AppView[]>([]);
+  const lastViewRef = useRef<AppView>(view);
+  const goingBackRef = useRef(false);
+  useEffect(() => {
+    const previous = lastViewRef.current;
+    lastViewRef.current = view;
+    if (goingBackRef.current) {
+      goingBackRef.current = false;
+      return;
+    }
+    if (JSON.stringify(previous) !== JSON.stringify(view)) {
+      viewHistoryRef.current.push(previous);
+      if (viewHistoryRef.current.length > 30) viewHistoryRef.current.shift();
+    }
+  }, [view]);
+  useEffect(() => {
+    window.__marginBack = () => {
+      if (queueOpen) {
+        setQueueOpen(false);
+        return true;
+      }
+      const previous = viewHistoryRef.current.pop();
+      if (!previous) return false;
+      goingBackRef.current = true;
+      setView(previous);
+      return true;
+    };
+    return () => {
+      delete window.__marginBack;
+    };
+  }, [queueOpen]);
+
   // Plays a mix built from a search (an artist's name, a mood)
   const playMix = async (q: string) => {
     setIsSearching(true);
@@ -881,7 +951,7 @@ export function App() {
 
   return (
     <QueueActionsContext.Provider value={queueActions}>
-    <div className="app-shell">
+    <div className="app-shell" data-view={view.type}>
       <div className="backdrop-layer" aria-hidden="true">
         {backdropSrc && (
           <img

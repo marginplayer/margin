@@ -1,0 +1,70 @@
+name: iPhone app
+
+# Builds the iPhone app (ios/) into an unsigned .ipa on a Mac runner.
+# Install it with Sideloadly, which signs it with your own Apple ID.
+on:
+  push:
+    # also on work branches like ios-app: a manual run needs the file on main
+    branches: [main, 'ios-*']
+    paths:
+      - 'ios/**'
+      - 'src/**'
+      - 'index.html'
+      - 'public/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/build-ios-web.mjs'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+  # also run by the Release workflow, which attaches the result to the release
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the interface and the player script
+        run: npm run build:ios-web
+
+      - name: Generate the Xcode project
+        working-directory: ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build (unsigned)
+        working-directory: ios
+        run: |
+          VERSION=$(node -p "require('../package.json').version")
+          xcodebuild -project Margin.xcodeproj -target Margin -sdk iphoneos -configuration Release \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Package the IPA
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/Margin.app Payload/
+          test -f Payload/Margin.app/web/index.html
+          test -f Payload/Margin.app/player.js
+          zip -qry Margin.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: margin-ipa
+          path: ios/Margin.ipa
+          retention-days: 30
