@@ -394,10 +394,6 @@ html.ios .track-duration {
 }
 
 /* ── settings ─────────────────────────────────────────────────────────────── */
-/* the Discord account isn't on iPhone yet */
-html.ios .settings-container > section:first-of-type {
-  display: none;
-}
 html.ios .setting-row {
   flex-wrap: wrap;
   gap: 10px 14px;

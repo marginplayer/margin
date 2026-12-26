@@ -198,6 +198,12 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
 
+    /** Discord sign-in sheet while it's open */
+    private var login: DiscordLogin? = null
+
+    /** The account session (a token signed by Margin's API), private to the app */
+    private val accountPrefs by lazy { getSharedPreferences("account", Context.MODE_PRIVATE) }
+
     private fun onUiMessage(json: String) {
         val message = try { JSONObject(json) } catch (e: Exception) { return }
         val id = message.optInt("id")
@@ -232,6 +238,23 @@ class MainActivity : Activity(), SensorEventListener {
             "player.effects" -> playback.player.setEffects(args)
             "queue" -> playback.setQueue(args)
             "openURL" -> openExternal(args.optString("url"))
+            "account.login" -> {
+                login?.cancel()
+                login = DiscordLogin(this, args.optString("url"), args.optString("callbackPrefix")) { url, error ->
+                    login = null
+                    reply(url, error)
+                }.also { it.show() }
+                return
+            }
+            "account.cancel" -> login?.cancel()
+            "account.token.get" -> {
+                reply(accountPrefs.getString("token", null))
+                return
+            }
+            "account.token.set" -> {
+                val token = if (args.isNull("token")) null else args.optString("token")
+                accountPrefs.edit().apply { if (token == null) remove("token") else putString("token", token) }.apply()
+            }
             else -> {
                 reply(error = "Unknown method: $method")
                 return

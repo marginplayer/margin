@@ -196,10 +196,12 @@ export function SettingsView({
                 <div className="setting-title">Account</div>
                 <div className="setting-desc">
                   {loginPhase === 'waiting'
-                    ? 'Finish signing in on the Discord page that opened in your browser.'
+                    ? phone
+                      ? 'Finish signing in on the Discord page.'
+                      : 'Finish signing in on the Discord page that opened in your browser.'
                     : loginPhase === 'error'
                       ? 'Sign-in did not finish. Try again.'
-                      : 'Optional. Sign in with Discord to keep your liked songs, playlists and history in sync across computers.'}
+                      : `Optional. Sign in with Discord to keep your liked songs, playlists and history in sync across ${phone ? 'your phone and computers' : 'computers'}.`}
                 </div>
               </div>
             )}
@@ -224,7 +226,7 @@ export function SettingsView({
               <div>
                 <div className="setting-title">Delete account</div>
                 <div className="setting-desc">
-                  Erases your library from Margin's servers. It stays on this computer.{' '}
+                  Erases your library from Margin's servers. It stays on this {phone ? 'phone' : 'computer'}.{' '}
                   <a href="https://marginplayer.com/privacy" target="_blank" rel="noreferrer" className="setting-link">
                     Privacy
                   </a>

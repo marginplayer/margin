@@ -87,6 +87,9 @@ final class MainViewController: UIViewController, WKScriptMessageHandlerWithRepl
 
     // MARK: - Calls from the interface
 
+    /// Discord sign-in sheet while it's open
+    private var login: DiscordLogin?
+
     func userContentController(
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage,
@@ -129,6 +132,27 @@ final class MainViewController: UIViewController, WKScriptMessageHandlerWithRepl
             if let text = args["url"] as? String, let url = URL(string: text) {
                 UIApplication.shared.open(url)
             }
+        case "account.login":
+            guard let text = args["url"] as? String, let url = URL(string: text),
+                  let prefix = args["callbackPrefix"] as? String else {
+                replyHandler(nil, "Bad sign-in request")
+                return
+            }
+            login?.cancel()
+            let sheet = DiscordLogin(url: url, callbackPrefix: prefix) { [weak self] answer, error in
+                self?.login = nil
+                replyHandler(answer, error)
+            }
+            login = sheet
+            sheet.present(from: self)
+            return
+        case "account.cancel":
+            login?.cancel()
+        case "account.token.get":
+            replyHandler(AccountToken.get(), nil)
+            return
+        case "account.token.set":
+            AccountToken.set(args["token"] as? String)
         default:
             replyHandler(nil, "Unknown method: \(method)")
             return

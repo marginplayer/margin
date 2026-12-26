@@ -11,7 +11,6 @@
  * doing the HTTP requests.
  */
 import type {
-  AccountState,
   LyricsResult,
   MarginAPI,
   MediaKey,
@@ -22,6 +21,7 @@ import type {
 import type { HttpFetch } from '../core/http';
 import { createYtMusic } from '../core/ytmusic';
 import { fetchLyrics, type LyricsCache } from '../core/lyrics';
+import { createPhoneAccount } from './account';
 
 interface NativeHandler {
   postMessage(message: { method: string; args?: unknown }): Promise<any>;
@@ -182,7 +182,7 @@ export function installIOSApi() {
     },
   };
 
-  const signedOut: AccountState = { signedIn: false };
+  const account = createPhoneAccount(native, http);
   const notOnIPhone = () => Promise.reject(new Error(`Not available on ${phone} yet.`));
   const noUpdates: UpdateStatus = { state: 'dev' };
 
@@ -226,17 +226,8 @@ export function installIOSApi() {
       send('openURL', { url: `https://github.com/marginplayer/margin/releases/tag/v${encodeURIComponent(v)}` }),
     onUpdateStatus: () => () => {},
 
-    // the Discord account comes in a later step
-    getAccount: async () => signedOut,
-    accountLogin: () => notOnIPhone(),
-    accountCancelLogin: () => {},
-    accountLogout: () => {},
-    pullLibrary: () => notOnIPhone(),
-    pushLibrary: () => notOnIPhone(),
-    deleteAccount: () => notOnIPhone(),
-    shareNowPlaying: () => {},
-    stopSharingNowPlaying: () => {},
-    onAccountChanged: () => () => {},
+    // optional Discord account: library sync and the Now Playing card
+    ...account,
 
     windowMinimize: () => {},
     windowMaximize: () => {},
