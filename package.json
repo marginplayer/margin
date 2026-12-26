@@ -1,6 +1,6 @@
 {
   "name": "margin",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "Minimal YouTube Music desktop player with synced lyrics",
   "main": "dist-electron/main.js",
   "scripts": {
