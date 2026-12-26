@@ -29,6 +29,7 @@ android {
         if (keystorePath != null) {
             create("margin") {
                 storeFile = file(keystorePath)
+                storeType = "pkcs12"
                 storePassword = System.getenv("MARGIN_KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("MARGIN_KEY_ALIAS")
                 keyPassword = System.getenv("MARGIN_KEY_PASSWORD")
