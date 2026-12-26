@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "renderer", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:renderer"], "port": 5173 }
+    { "name": "renderer", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:renderer"], "port": 5173 },
+    { "name": "site", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8099", "-d", "site"], "port": 8099 }
   ]
 }
