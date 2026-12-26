@@ -10,8 +10,13 @@
  */
 
 html.ios {
-  --tabbar-h: 62px;
-  --player-h: 64px;
+  /* the app fills the whole screen (viewport-fit=cover): leave room for the
+     clock / notch at the top and the home bar at the bottom */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --tabbar-h: calc(60px + var(--safe-bottom));
+  --player-h: 66px;
+  --gap: 10px;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
 }
@@ -21,8 +26,8 @@ html.ios body {
 
 /* ── header ─────────────────────────────────────────────────────────────── */
 html.ios .titlebar {
-  height: 56px;
-  padding: 0 12px;
+  height: calc(60px + var(--safe-top));
+  padding: var(--safe-top) 14px 0;
   gap: 10px;
   -webkit-app-region: no-drag;
 }
@@ -48,14 +53,14 @@ html.ios .titlebar-search input {
 
 /* ── page ───────────────────────────────────────────────────────────────── */
 html.ios .app-body {
-  padding-bottom: calc(var(--tabbar-h) + var(--player-h) + 14px);
+  padding-bottom: calc(var(--tabbar-h) + var(--player-h) + var(--gap) * 2);
 }
 html.ios .main-content {
-  margin: 0 8px;
-  border-radius: 18px;
+  margin: 0 var(--gap);
+  border-radius: 20px;
 }
 html.ios .scroll-view {
-  padding: 18px 16px 28px;
+  padding: 22px 18px 32px;
   -webkit-overflow-scrolling: touch;
 }
 html.ios .page-title {
@@ -66,10 +71,10 @@ html.ios .page-title {
 html.ios .queue-drawer {
   position: fixed;
   z-index: 40;
-  left: 8px;
-  right: 8px;
-  bottom: calc(var(--tabbar-h) + var(--player-h) + 14px);
-  top: 64px;
+  left: var(--gap);
+  right: var(--gap);
+  bottom: calc(var(--tabbar-h) + var(--player-h) + var(--gap) * 2);
+  top: calc(64px + var(--safe-top));
   width: auto;
   border: 1px solid var(--border);
   border-radius: 18px;
@@ -81,16 +86,16 @@ html.ios .queue-drawer {
 html.ios .player-bar {
   position: fixed;
   z-index: 30;
-  left: 8px;
-  right: 8px;
-  bottom: calc(var(--tabbar-h) + 6px);
+  left: var(--gap);
+  right: var(--gap);
+  bottom: calc(var(--tabbar-h) + var(--gap));
   height: var(--player-h);
   margin: 0;
-  padding: 0 8px 0 8px;
+  padding: 0 10px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  border-radius: 16px;
+  gap: 10px;
+  border-radius: 18px;
   overflow: hidden;
 }
 html.ios .player-track-wrap {
@@ -181,7 +186,7 @@ html.ios .sidebar {
   height: var(--tabbar-h);
   width: auto;
   margin: 0;
-  padding: 6px 8px;
+  padding: 6px 10px calc(6px + var(--safe-bottom));
   display: flex;
   flex-direction: row;
   align-items: stretch;
@@ -217,9 +222,9 @@ html.ios .account-signin {
 html.ios .nav-item {
   flex-direction: column;
   justify-content: center;
-  gap: 3px;
-  min-width: 66px;
-  padding: 4px 8px;
+  gap: 4px;
+  min-width: 70px;
+  padding: 4px 10px;
   margin: 0;
   border-radius: 12px;
   font-size: 10.5px;
@@ -233,21 +238,34 @@ html.ios .nav-item-label {
 }
 
 /* toasts above the mini player */
-html.ios .toast-error,
 html.ios .toast-info {
-  bottom: calc(var(--tabbar-h) + var(--player-h) + 20px) !important;
+  bottom: calc(var(--tabbar-h) + var(--player-h) + var(--gap) * 2 + 8px);
+  /* `translate`, not `transform`: the toast's entry animation uses transform */
+  left: 50%;
+  transform: none;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  text-align: center;
+  font-size: 13px;
+  padding: 10px 18px;
+}
+html.ios .toast-error {
+  top: calc(64px + var(--safe-top));
+  transform: none;
+  translate: -50% 0;
   max-width: calc(100vw - 32px);
 }
 
 /* ── lyrics page: the mini player becomes the full player ────────────────── */
 html.ios [data-view='lyrics'] {
-  --player-h: 118px;
+  --player-h: 124px;
 }
 html.ios [data-view='lyrics'] .player-bar {
   flex-direction: column;
   justify-content: center;
   gap: 8px;
-  padding: 10px 14px;
+  padding: 12px 18px;
 }
 html.ios [data-view='lyrics'] .player-track-wrap,
 html.ios [data-view='lyrics'] .player-actions {
@@ -270,6 +288,11 @@ html.ios [data-view='lyrics'] .player-buttons {
 }
 html.ios [data-view='lyrics'] .player-buttons > * {
   display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+}
+html.ios [data-view='lyrics'] .play-btn svg {
+  margin: 0;
 }
 html.ios [data-view='lyrics'] .play-btn {
   width: 52px;
@@ -363,4 +386,22 @@ html.ios .settings-container > section:first-of-type {
 html.ios .setting-row {
   flex-wrap: wrap;
   gap: 10px 14px;
+}
+
+/* lyrics: less empty space above the first line on a small screen */
+html.ios .lyrics-scroll > .lyrics-spacer:first-child {
+  min-height: 3vh;
+}
+/* lyrics text size for a phone, keeping the Settings choice (compact / large) */
+html.ios .lyrics-scroll {
+  --lyric-size: 25px;
+}
+html.ios .lyrics-scroll.size-compact {
+  --lyric-size: 21px;
+}
+html.ios .lyrics-scroll.size-large {
+  --lyric-size: 30px;
+}
+html.ios .stage-controls-row .ghost-btn {
+  min-height: 38px;
 }

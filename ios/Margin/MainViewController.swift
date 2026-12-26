@@ -46,8 +46,10 @@ final class MainViewController: UIViewController, WKScriptMessageHandlerWithRepl
         NSLayoutConstraint.activate([
             webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            webView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            // full screen: the page leaves room for the clock and the home bar itself
+            // (viewport-fit=cover and env(safe-area-inset-*) in src/ios/phone.css)
+            webView.topAnchor.constraint(equalTo: view.topAnchor),
+            webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
 
         // the player must be in the view hierarchy to play, but nobody needs to see it.
