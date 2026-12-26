@@ -104,6 +104,7 @@ export function SettingsView({
   const [launchAtLogin, setLaunchAtLogin] = useState(false);
   /** iPhone / Android app: no keyboard, no Windows options, updates come with a new build */
   const phone = document.documentElement.classList.contains('ios');
+  const iPhone = phone && !document.documentElement.classList.contains('android');
   useEffect(() => {
     window.marginAPI.getLaunchAtLogin?.().then(setLaunchAtLogin).catch(() => {});
   }, []);
@@ -134,7 +135,6 @@ export function SettingsView({
   }, []);
 
   const updateLabel = (() => {
-    if (phone) return 'New versions come with a new build of the app.';
     switch (update.state) {
       case 'dev':
         return 'Updates are disabled in development builds.';
@@ -147,7 +147,9 @@ export function SettingsView({
       case 'downloading':
         return `Downloading update... ${update.percent}%`;
       case 'ready':
-        return `Version ${update.version} is ready to install.`;
+        return iPhone
+          ? `Version ${update.version} is out. Download it and install it with Sideloadly.`
+          : `Version ${update.version} is ready to install.`;
       case 'error':
         return `Could not check for updates: ${update.message}`;
       default:
@@ -517,10 +519,10 @@ export function SettingsView({
                 <span>What's new</span>
               </button>
             )}
-            {phone ? null : update.state === 'ready' ? (
+            {update.state === 'ready' ? (
               <button type="button" className="ghost-btn primary" onClick={() => window.marginAPI.installUpdate()}>
                 <RotateCw size={13} />
-                <span>Restart to update</span>
+                <span>{iPhone ? 'Download' : phone ? 'Install' : 'Restart to update'}</span>
               </button>
             ) : (
               <button

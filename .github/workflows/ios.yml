@@ -16,6 +16,12 @@ on:
       - 'scripts/build-ios-web.mjs'
       - '.github/workflows/ios.yml'
   workflow_dispatch:
+  # also run by the Release workflow, which attaches the result to the release
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
 
 jobs:
   ipa:

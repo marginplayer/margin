@@ -16,12 +16,12 @@ import type {
   MediaKey,
   PlayerState,
   Track,
-  UpdateStatus,
 } from '../types';
 import type { HttpFetch } from '../core/http';
 import { createYtMusic } from '../core/ytmusic';
 import { fetchLyrics, type LyricsCache } from '../core/lyrics';
 import { createPhoneAccount } from './account';
+import { createPhoneUpdates } from './updates';
 
 interface NativeHandler {
   postMessage(message: { method: string; args?: unknown }): Promise<any>;
@@ -183,8 +183,8 @@ export function installIOSApi() {
   };
 
   const account = createPhoneAccount(native, http);
+  const updates = createPhoneUpdates(native, http, on, version, android);
   const notOnIPhone = () => Promise.reject(new Error(`Not available on ${phone} yet.`));
-  const noUpdates: UpdateStatus = { state: 'dev' };
 
   const api: MarginAPI = {
     searchMusic: (query) => ytmusic.search(query),
@@ -218,13 +218,13 @@ export function installIOSApi() {
     getAppVersion: async () => version,
     getLaunchAtLogin: async () => false,
     setLaunchAtLogin: async () => false,
-    // updates come from reinstalling the app
-    getUpdateStatus: async () => noUpdates,
-    checkForUpdates: async () => noUpdates,
-    installUpdate: () => {},
+    // new versions from the latest GitHub release (see updates.ts)
+    getUpdateStatus: updates.getUpdateStatus,
+    checkForUpdates: updates.checkForUpdates,
+    installUpdate: updates.installUpdate,
     openReleaseNotes: (v) =>
       send('openURL', { url: `https://github.com/marginplayer/margin/releases/tag/v${encodeURIComponent(v)}` }),
-    onUpdateStatus: () => () => {},
+    onUpdateStatus: updates.onUpdateStatus,
 
     // optional Discord account: library sync and the Now Playing card
     ...account,

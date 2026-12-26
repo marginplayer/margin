@@ -40,6 +40,10 @@ export function UpdatePrompt() {
     return window.marginAPI.onUpdateStatus(apply);
   }, []);
 
+  // phone apps: Android installs the downloaded APK; iPhone opens the release (Sideloadly)
+  const phone = document.documentElement.classList.contains('ios');
+  const iPhone = phone && !document.documentElement.classList.contains('android');
+  const installLabel = iPhone ? 'Download' : phone ? 'Install' : 'Install & restart';
   const downloading = status.state === 'available' || status.state === 'downloading';
   const ready = status.state === 'ready';
 
@@ -56,7 +60,7 @@ export function UpdatePrompt() {
         footer={
           ready && (
             <button type="button" className="update-primary" onClick={() => window.marginAPI.installUpdate()}>
-              Install &amp; restart
+              {installLabel}
             </button>
           )
         }
@@ -79,7 +83,11 @@ export function UpdatePrompt() {
         </div>
         <div className="update-card-desc">
           {ready
-            ? `You're on ${current || 'an older version'}. Install now, it only takes a few seconds.`
+            ? iPhone
+              ? `You're on ${current || 'an older version'}. Download the new version and install it with Sideloadly, like the first time.`
+              : phone
+                ? `You're on ${current || 'an older version'}. Tap Install, then confirm in Android's window.`
+                : `You're on ${current || 'an older version'}. Install now, it only takes a few seconds.`
             : 'The update downloads in the background, keep listening.'}
         </div>
         {!ready && (
@@ -90,7 +98,7 @@ export function UpdatePrompt() {
         <div className="update-card-actions">
           {ready && (
             <button type="button" className="update-primary" onClick={() => window.marginAPI.installUpdate()}>
-              Install &amp; restart
+              {installLabel}
             </button>
           )}
           <button

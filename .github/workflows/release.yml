@@ -2,6 +2,8 @@ name: Release
 
 # Push a tag like v0.2.0 to build the Windows installer and publish it
 # as a GitHub Release. Installed copies of Margin then update themselves.
+# The Android APK and the iPhone IPA are built too and attached to the same
+# release: the Android app updates itself from it, the iPhone app links to it.
 on:
   push:
     tags:
@@ -35,3 +37,42 @@ jobs:
           gh release edit "${GITHUB_REF_NAME}" --notes-file notes.md
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  android:
+    uses: ./.github/workflows/android.yml
+    with:
+      release: true
+    secrets: inherit
+
+  ios:
+    uses: ./.github/workflows/ios.yml
+    with:
+      release: true
+    secrets: inherit
+
+  # attach the phone apps once the release exists (the APK even if the iPhone build failed)
+  phones:
+    needs: [release, android, ios]
+    if: always() && needs.release.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: margin-apk
+          path: apk
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: margin-ipa
+          path: ipa
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          files=()
+          if [ -f apk/Margin.apk ]; then mv apk/Margin.apk "Margin-$VERSION.apk"; files+=("Margin-$VERSION.apk"); fi
+          if [ -f ipa/Margin.ipa ]; then mv ipa/Margin.ipa "Margin-$VERSION.ipa"; files+=("Margin-$VERSION.ipa"); fi
+          if [ ${#files[@]} -eq 0 ]; then echo "::error::No phone app was built"; exit 1; fi
+          gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"

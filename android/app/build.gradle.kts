@@ -7,6 +7,14 @@ plugins {
 val marginVersion = (project.findProperty("marginVersion") as String?) ?: "0.0.0"
 val marginBuild = (project.findProperty("marginBuild") as String?)?.toIntOrNull() ?: 1
 
+// Android only installs an update whose versionCode is higher. It grows with the
+// version (0.1.13 -> 113xxx), then the build: 1..998 for test builds, 999 for
+// the build attached to a release, so the release wins over its test builds.
+val marginVersionCode: Int = run {
+    val (major, minor, patch) = (marginVersion.split(".").map { it.toIntOrNull() ?: 0 } + listOf(0, 0, 0)).take(3)
+    ((major * 100 + minor) * 100 + patch) * 1000 + marginBuild.coerceIn(1, 999)
+}
+
 // Every build must be signed with the same key, or Android refuses to install a
 // new version over the old one. The workflow writes the key from the repository
 // secrets to a file and gives its path here; without it the build is signed with
@@ -21,7 +29,7 @@ android {
         applicationId = "com.marginplayer.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = marginBuild
+        versionCode = marginVersionCode
         versionName = marginVersion
     }
 

@@ -198,6 +198,9 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
 
+    /** Margin's own updates (APK from the latest GitHub release) */
+    private val updater by lazy { Updater(this) { name, payload -> emit(name, payload) } }
+
     /** Discord sign-in sheet while it's open */
     private var login: DiscordLogin? = null
 
@@ -247,6 +250,11 @@ class MainActivity : Activity(), SensorEventListener {
                 return
             }
             "account.cancel" -> login?.cancel()
+            "update.download" -> updater.download(args.optString("url"))
+            "update.install" -> {
+                reply(updater.install())
+                return
+            }
             "account.token.get" -> {
                 reply(accountPrefs.getString("token", null))
                 return
