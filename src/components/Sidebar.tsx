@@ -24,7 +24,8 @@ export type AppView =
   | { type: 'mix' }
   | { type: 'playlist'; id: string }
   | { type: 'lyrics' }
-  | { type: 'settings' };
+  | { type: 'settings' }
+  | { type: 'rewind'; year: number };
 
 export interface Playlist {
   id: string;

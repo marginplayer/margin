@@ -4,6 +4,8 @@ import type { PlayStats, Track } from '../types';
 import { useAccount } from '../useAccount';
 import { Artwork } from './Artwork';
 import './HomeView.css';
+import './RewindView.css';
+import { buildRewind, rewindYear } from '../rewind';
 import type { AppView, Playlist } from './Sidebar';
 
 interface HomeViewProps {
@@ -190,6 +192,14 @@ export function HomeView({
     return [...map.values()].sort((a, b) => b.plays - a.plays).slice(0, 10);
   }, [playStats]);
 
+  // December (and January): a card to this year's Rewind
+  const rewind = useMemo(() => {
+    const year = rewindYear(now);
+    if (year === null) return null;
+    const r = buildRewind(playStats, year);
+    return r.plays > 0 ? r : null;
+  }, [playStats, now]);
+
   const isNew = recentTracks.length === 0;
   const seed = currentTrack ?? recentTracks[0] ?? null;
   const artistA = topArtists[0];
@@ -262,6 +272,20 @@ export function HomeView({
             {firstName && <span>, {firstName}</span>}
           </h1>
         </header>
+
+        {rewind && (
+          <button type="button" className="h2-rewind" onClick={() => onNavigate({ type: 'rewind', year: rewind.year })}>
+            <span className="h2-rewind-year">{rewind.year}</span>
+            <span className="h2-rewind-text">
+              <strong>Your year in music</strong>
+              <small>
+                {rewind.minutes.toLocaleString('en-US')} minutes
+                {rewind.topArtists[0] ? `, mostly ${rewind.topArtists[0].name}` : ''}. See your Rewind.
+              </small>
+            </span>
+            <ChevronRight size={20} />
+          </button>
+        )}
 
         {/* Radio hero */}
         <section className="h2-hero">

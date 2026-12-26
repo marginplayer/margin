@@ -71,7 +71,14 @@ function mergeStats(local: PlayStats, remote: PlayStats): PlayStats {
     }
     const newer = l.lastPlayed >= r.lastPlayed ? l : r;
     // Counts can't be added safely (both sides contain the shared past): keep the larger
-    out[id] = { track: newer.track, count: Math.max(l.count, r.count), lastPlayed: newer.lastPlayed };
+    const years: Record<string, number> = { ...r.years };
+    for (const [y, n] of Object.entries(l.years ?? {})) years[y] = Math.max(years[y] ?? 0, n);
+    out[id] = {
+      track: newer.track,
+      count: Math.max(l.count, r.count),
+      lastPlayed: newer.lastPlayed,
+      ...(Object.keys(years).length ? { years } : {}),
+    };
   }
   return out;
 }
