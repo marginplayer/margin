@@ -204,26 +204,66 @@ export function LyricsView({
     }
   }, [track.videoId]);
 
-  useEffect(() => {
-    if (userScrolled || activeIndex < 0) return;
-    const el = lineRefs.current[activeIndex];
+  // Scroll the lyrics ourselves (requestAnimationFrame) rather than with
+  // scrollTo({ behavior: 'smooth' }), which the Android WebView can drop.
+  const scrollAnimRef = useRef<number | null>(null);
+  const scrollToLine = useCallback((index: number) => {
+    const el = lineRefs.current[index];
     const container = containerRef.current;
     if (!el || !container) return;
+    const max = container.scrollHeight - container.clientHeight;
+    const target = Math.min(max, Math.max(0, el.offsetTop - container.clientHeight / 2 + el.clientHeight / 2));
+    const start = container.scrollTop;
+    const distance = target - start;
+    if (scrollAnimRef.current) cancelAnimationFrame(scrollAnimRef.current);
+    if (Math.abs(distance) < 2) return;
+    const reduced = document.documentElement.getAttribute('data-motion') === 'reduced';
+    const duration = reduced ? 0 : 450;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const p = duration ? Math.min(1, (now - t0) / duration) : 1;
+      const eased = 1 - Math.pow(1 - p, 3);
+      container.scrollTop = start + distance * eased;
+      scrollAnimRef.current = p < 1 ? requestAnimationFrame(step) : null;
+    };
+    scrollAnimRef.current = requestAnimationFrame(step);
+  }, []);
+  useEffect(() => () => {
+    if (scrollAnimRef.current) cancelAnimationFrame(scrollAnimRef.current);
+  }, []);
 
-    const targetTop = el.offsetTop - container.clientHeight / 2 + el.clientHeight / 2;
-    container.scrollTo({
-      top: Math.max(0, targetTop),
-      behavior: 'smooth',
-    });
-  }, [activeIndex, userScrolled]);
+  useEffect(() => {
+    if (userScrolled || activeIndex < 0) return;
+    scrollToLine(activeIndex);
+  }, [activeIndex, userScrolled, scrollToLine]);
 
-  const handleManualScroll = () => {
-    setUserScrolled(true);
+  // The user scrolls the lyrics: stop following, and follow again 4 s after
+  // they let go (finger lifted, or the last wheel turn).
+  const touchingRef = useRef(false);
+  const resumeFollowLater = () => {
     if (scrollTimeoutRef.current) window.clearTimeout(scrollTimeoutRef.current);
     scrollTimeoutRef.current = window.setTimeout(() => {
-      setUserScrolled(false);
-    }, 5000);
+      if (!touchingRef.current) setUserScrolled(false);
+    }, 4000);
   };
+  const handleManualScroll = () => {
+    if (scrollAnimRef.current) {
+      cancelAnimationFrame(scrollAnimRef.current);
+      scrollAnimRef.current = null;
+    }
+    setUserScrolled(true);
+    resumeFollowLater();
+  };
+  const handleTouchStart = () => {
+    touchingRef.current = true;
+  };
+  const handleTouchEnd = () => {
+    touchingRef.current = false;
+    resumeFollowLater();
+  };
+  useEffect(() => () => {
+    if (scrollTimeoutRef.current) window.clearTimeout(scrollTimeoutRef.current);
+  }, []);
 
   const registerLineRef = useCallback((index: number, el: HTMLButtonElement | null) => {
     lineRefs.current[index] = el;
@@ -243,14 +283,7 @@ export function LyricsView({
 
   const recenter = () => {
     setUserScrolled(false);
-    if (activeIndex >= 0 && lineRefs.current[activeIndex] && containerRef.current) {
-      const el = lineRefs.current[activeIndex]!;
-      const container = containerRef.current;
-      container.scrollTo({
-        top: Math.max(0, el.offsetTop - container.clientHeight / 2 + el.clientHeight / 2),
-        behavior: 'smooth',
-      });
-    }
+    if (activeIndex >= 0) scrollToLine(activeIndex);
   };
 
   return (
@@ -339,7 +372,10 @@ export function LyricsView({
               ref={containerRef}
               className={`lyrics-scroll size-${lyricsSize}`}
               onWheel={handleManualScroll}
+              onTouchStart={handleTouchStart}
               onTouchMove={handleManualScroll}
+              onTouchEnd={handleTouchEnd}
+              onTouchCancel={handleTouchEnd}
             >
               <div className="lyrics-spacer" />
               {lyrics.synced && activeIndex < 0 && lyrics.lines[0]?.time > 3 && (
