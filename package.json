@@ -9,6 +9,7 @@
     "build": "vite build && npm run build:electron",
     "dev": "npm run build:electron && concurrently -k \"vite\" \"wait-on http://localhost:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
     "start": "npm run build && electron .",
+    "build:ios-web": "vite build && node scripts/build-ios-web.mjs",
     "dist": "npm run build && electron-builder --win",
     "release": "npm run build && electron-builder --win --publish always"
   },

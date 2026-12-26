@@ -1,27 +1,42 @@
-# Generated into an Xcode project by XcodeGen on GitHub's Mac runners.
-name: MarginProto
+# Generated into an Xcode project by XcodeGen on GitHub's Mac runners
+# (see .github/workflows/ios.yml). Before that, `npm run build:ios-web` puts the
+# interface in Margin/web and the hidden player's page script in Margin/player.js.
+name: Margin
 options:
   bundleIdPrefix: com.marginplayer
   deploymentTarget:
     iOS: "16.0"
 targets:
-  MarginProto:
+  Margin:
     type: application
     platform: iOS
-    sources: [MarginProto]
+    sources:
+      - path: Margin
+        excludes:
+          - "web/**"
+          - "player.js"
+      - path: Margin/web
+        type: folder
+        buildPhase: resources
+      - path: Margin/player.js
+        buildPhase: resources
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.marginplayer.proto
-        PRODUCT_NAME: MarginProto
-        MARKETING_VERSION: 0.0.1
+        PRODUCT_BUNDLE_IDENTIFIER: com.marginplayer.app
+        PRODUCT_NAME: Margin
+        MARKETING_VERSION: 0.0.0
         CURRENT_PROJECT_VERSION: 1
         SWIFT_VERSION: 5.0
-        TARGETED_DEVICE_FAMILY: "1,2"
+        TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGNING_ALLOWED: NO
     info:
-      path: MarginProto/Info.plist
+      path: Margin/Info.plist
       properties:
-        CFBundleDisplayName: Margin (prototype)
+        CFBundleDisplayName: Margin
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: true

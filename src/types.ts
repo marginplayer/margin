@@ -131,6 +131,13 @@ export interface MarginAPI {
   windowMaximize: () => void;
   windowClose: () => void;
   windowIsMaximized: () => Promise<boolean>;
+  /**
+   * iPhone only: the current song and the ones coming after it, so the app can
+   * keep the music going (and fill the lock screen) while the phone is locked.
+   */
+  nativeQueue?: (current: Track | null, upNext: Track[], repeatOne: boolean) => void;
+  /** iPhone only: the app moved on to this song by itself while the phone was locked. */
+  onNativeAdvance?: (callback: (videoId: string) => void) => () => void;
 }
 
 declare global {

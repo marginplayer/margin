@@ -813,6 +813,40 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [currentTrack, queue]);
 
+  // iPhone: the app gets the songs coming next, so the music keeps going while
+  // the phone is locked (the interface is asleep then)
+  useEffect(() => {
+    const api = window.marginAPI;
+    if (!api.nativeQueue) return;
+    if (!currentTrack) {
+      api.nativeQueue(null, [], false);
+      return;
+    }
+    const idx = queue.findIndex((t) => t.videoId === currentTrack.videoId);
+    let upNext: Track[] = [];
+    if (shuffle && queue.length > 1) {
+      upNext = queue.filter((t) => t.videoId !== currentTrack.videoId);
+      for (let i = upNext.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [upNext[i], upNext[j]] = [upNext[j], upNext[i]];
+      }
+    } else if (idx >= 0) {
+      upNext = queue.slice(idx + 1);
+      if (repeatMode === 'all') upNext = upNext.concat(queue.slice(0, idx + 1));
+    }
+    api.nativeQueue(currentTrack, upNext.slice(0, 30), repeatMode === 'one');
+  }, [currentTrack, queue, shuffle, repeatMode]);
+
+  // iPhone: catch up with the song the app moved on to while the phone was locked
+  const nativeAdvanceRef = useRef((_videoId: string) => {});
+  nativeAdvanceRef.current = (videoId: string) => {
+    const track = queue.find((t) => t.videoId === videoId);
+    if (track && track.videoId !== currentTrack?.videoId) playTrack(track);
+  };
+  useEffect(() => {
+    return window.marginAPI.onNativeAdvance?.((videoId) => nativeAdvanceRef.current(videoId));
+  }, []);
+
   // Rich global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

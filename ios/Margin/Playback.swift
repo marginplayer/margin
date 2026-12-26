@@ -1,0 +1,343 @@
+import UIKit
+import AVFoundation
+import MediaPlayer
+
+/// A song as the interface describes it (see `Track` in src/types.ts).
+struct QueueTrack {
+    let videoId: String
+    let title: String
+    let artist: String
+    let album: String?
+    let duration: Double
+    let artwork: String
+
+    init?(_ value: Any?) {
+        guard let d = value as? [String: Any], let id = d["videoId"] as? String else { return nil }
+        videoId = id
+        title = d["title"] as? String ?? ""
+        artist = d["artist"] as? String ?? ""
+        album = d["album"] as? String
+        duration = (d["duration"] as? NSNumber)?.doubleValue ?? 0
+        artwork = (d["thumbnailHd"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? d["thumbnail"] as? String ?? ""
+    }
+}
+
+/// Glue between the interface, the hidden player and iOS: audio session, lock
+/// screen (Now Playing + remote buttons), and the queue while the phone is locked.
+///
+/// While the app is in the foreground, the interface owns the queue: it gets
+/// every player state and decides what plays next. Once the phone is locked the
+/// interface's page may be asleep, so this class moves on to the next song
+/// itself (from the list the interface sent with `setQueue`) and, back in the
+/// foreground, tells the interface which song it is on (`nativeAdvance`).
+final class Playback: NSObject {
+    let player = HiddenPlayer()
+    /// Sends an event to the interface: name, JSON-friendly payload
+    var emit: ((String, Any) -> Void)?
+
+    private var current: QueueTrack?
+    private var upNext: [QueueTrack] = []
+    private var history: [QueueTrack] = []
+    private var repeatOne = false
+
+    private var inBackground = false
+    /// Song this class moved on to while locked; the interface hasn't caught up yet
+    private var advancedTo: String?
+    /// Latest player state not sent to the interface (while in the background)
+    private var pendingState: [String: Any]?
+
+    private var position = 0.0
+    private var duration = 0.0
+    private var isPlaying = false
+    private var lastInfoUpdate = Date.distantPast
+    private var lastRemoteCommand = Date.distantPast
+    private var resumeAfterInterruption = false
+
+    private var artwork: MPMediaItemArtwork?
+    private var artworkFor: String?
+    private var artworkLoading: String?
+
+    override init() {
+        super.init()
+        player.onState = { [weak self] state in self?.playerState(state) }
+        player.onMediaKey = { [weak self] key in self?.pageMediaKey(key) }
+
+        let nc = NotificationCenter.default
+        nc.addObserver(self, selector: #selector(didEnterBackground),
+                       name: UIApplication.didEnterBackgroundNotification, object: nil)
+        nc.addObserver(self, selector: #selector(willEnterForeground),
+                       name: UIApplication.willEnterForegroundNotification, object: nil)
+        nc.addObserver(self, selector: #selector(audioInterruption(_:)),
+                       name: AVAudioSession.interruptionNotification, object: nil)
+        nc.addObserver(self, selector: #selector(audioRouteChange(_:)),
+                       name: AVAudioSession.routeChangeNotification, object: nil)
+
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        setupRemoteCommands()
+        player.warmUp()
+    }
+
+    // MARK: - From the interface
+
+    func uiReady() {
+        if let state = pendingState {
+            emit?("playerState", state)
+            pendingState = nil
+        }
+    }
+
+    func load(_ videoId: String) {
+        activateAudioSession()
+        if advancedTo == videoId {
+            // the interface catching up with a song already playing
+            advancedTo = nil
+            return
+        }
+        advancedTo = nil
+        position = 0
+        duration = 0
+        player.load(videoId)
+    }
+
+    func play() {
+        activateAudioSession()
+        player.play()
+    }
+
+    func pause() {
+        player.pause()
+    }
+
+    func seek(_ seconds: Double) {
+        position = seconds
+        player.seek(seconds)
+        updateNowPlaying(force: true)
+    }
+
+    func setQueue(_ args: [String: Any]) {
+        let newCurrent = QueueTrack(args["current"])
+        if let old = current, old.videoId != newCurrent?.videoId {
+            history.append(old)
+            if history.count > 50 { history.removeFirst(history.count - 50) }
+        }
+        current = newCurrent
+        upNext = (args["upNext"] as? [Any] ?? []).compactMap { QueueTrack($0) }
+        repeatOne = args["repeatOne"] as? Bool ?? false
+        updateNowPlaying(force: true)
+    }
+
+    // MARK: - From the hidden player
+
+    private func playerState(_ s: [String: Any]) {
+        let ended = s["ended"] as? Bool ?? false
+        let state: [String: Any] = [
+            "currentTime": (s["currentTime"] as? NSNumber)?.doubleValue ?? 0,
+            "duration": (s["duration"] as? NSNumber)?.doubleValue ?? 0,
+            "isPlaying": s["isPlaying"] as? Bool ?? false,
+            "isBuffering": s["isBuffering"] as? Bool ?? false,
+            "ended": ended,
+        ]
+        position = state["currentTime"] as! Double
+        if let d = state["duration"] as? Double, d > 0 { duration = d }
+        let playing = state["isPlaying"] as! Bool
+        let playingChanged = playing != isPlaying
+        isPlaying = playing
+        updateNowPlaying(force: playingChanged)
+
+        if inBackground {
+            if ended {
+                advance()
+            } else {
+                pendingState = state
+            }
+            return
+        }
+        emit?("playerState", state)
+    }
+
+    // MARK: - Queue while the phone is locked
+
+    /// Next song without the interface (end of a song, or the lock screen's "next").
+    private func advance() {
+        if repeatOne {
+            player.seek(0)
+            player.play()
+            return
+        }
+        guard !upNext.isEmpty else { return }
+        let next = upNext.removeFirst()
+        if let c = current { history.append(c) }
+        current = next
+        startNative(next)
+    }
+
+    private func goBack() {
+        if position > 3 || history.isEmpty {
+            seek(0)
+            return
+        }
+        let previous = history.removeLast()
+        if let c = current { upNext.insert(c, at: 0) }
+        current = previous
+        startNative(previous)
+    }
+
+    private func startNative(_ track: QueueTrack) {
+        advancedTo = track.videoId
+        pendingState = nil
+        position = 0
+        duration = track.duration
+        activateAudioSession()
+        player.load(track.videoId)
+        updateNowPlaying(force: true)
+    }
+
+    @objc private func didEnterBackground() {
+        inBackground = true
+    }
+
+    @objc private func willEnterForeground() {
+        inBackground = false
+        if let id = advancedTo { emit?("nativeAdvance", id) }
+        if let state = pendingState {
+            emit?("playerState", state)
+            pendingState = nil
+        }
+    }
+
+    // MARK: - Lock screen, Control Center, headphones
+
+    private func setupRemoteCommands() {
+        let c = MPRemoteCommandCenter.shared()
+        c.playCommand.addTarget { [weak self] _ in
+            self?.lastRemoteCommand = Date()
+            self?.play()
+            return .success
+        }
+        c.pauseCommand.addTarget { [weak self] _ in
+            self?.lastRemoteCommand = Date()
+            self?.pause()
+            return .success
+        }
+        c.togglePlayPauseCommand.addTarget { [weak self] _ in
+            guard let self = self else { return .commandFailed }
+            self.lastRemoteCommand = Date()
+            if self.isPlaying { self.pause() } else { self.play() }
+            return .success
+        }
+        c.nextTrackCommand.addTarget { [weak self] _ in
+            self?.lastRemoteCommand = Date()
+            self?.mediaKey("next")
+            return .success
+        }
+        c.previousTrackCommand.addTarget { [weak self] _ in
+            self?.lastRemoteCommand = Date()
+            self?.mediaKey("prev")
+            return .success
+        }
+        c.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let e = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            self?.seek(e.positionTime)
+            return .success
+        }
+    }
+
+    /// Buttons that went to the YouTube page's media session instead of ours.
+    private func pageMediaKey(_ key: String) {
+        // the same press can reach both: ours already handled it
+        if Date().timeIntervalSince(lastRemoteCommand) < 0.6 { return }
+        if key == "playpause" {
+            if isPlaying { pause() } else { play() }
+        } else {
+            mediaKey(key)
+        }
+    }
+
+    private func mediaKey(_ key: String) {
+        if !inBackground {
+            emit?("mediaKey", key)
+        } else if key == "next" {
+            advance()
+        } else if key == "prev" {
+            goBack()
+        }
+    }
+
+    private func activateAudioSession() {
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            print("[playback] audio session:", error.localizedDescription)
+        }
+    }
+
+    @objc private func audioInterruption(_ note: Notification) {
+        guard let info = note.userInfo,
+              let raw = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+              let type = AVAudioSession.InterruptionType(rawValue: raw)
+        else { return }
+        switch type {
+        case .began:
+            // a call or an alarm: pause for real, so the page doesn't try to resume
+            resumeAfterInterruption = isPlaying
+            if isPlaying { player.pause() }
+        case .ended:
+            let options = (info[AVAudioSessionInterruptionOptionKey] as? UInt)
+                .map { AVAudioSession.InterruptionOptions(rawValue: $0) } ?? []
+            if resumeAfterInterruption && options.contains(.shouldResume) { play() }
+            resumeAfterInterruption = false
+        @unknown default:
+            break
+        }
+    }
+
+    @objc private func audioRouteChange(_ note: Notification) {
+        guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+              let reason = AVAudioSession.RouteChangeReason(rawValue: raw)
+        else { return }
+        // headphones unplugged / AirPods taken out: pause, like every music app
+        if reason == .oldDeviceUnavailable {
+            DispatchQueue.main.async { [weak self] in self?.pause() }
+        }
+    }
+
+    // MARK: - Now Playing
+
+    private func updateNowPlaying(force: Bool) {
+        guard force || Date().timeIntervalSince(lastInfoUpdate) > 1 else { return }
+        lastInfoUpdate = Date()
+        guard let track = current else {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            return
+        }
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: track.title,
+            MPMediaItemPropertyArtist: track.artist,
+            MPMediaItemPropertyPlaybackDuration: duration > 0 ? duration : track.duration,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: position,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
+        ]
+        if let album = track.album { info[MPMediaItemPropertyAlbumTitle] = album }
+        if artworkFor == track.videoId, let art = artwork {
+            info[MPMediaItemPropertyArtwork] = art
+        } else {
+            loadArtwork(track)
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    private func loadArtwork(_ track: QueueTrack) {
+        guard artworkLoading != track.videoId, let url = URL(string: track.artwork) else { return }
+        artworkLoading = track.videoId
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
+            guard let data = data, let image = UIImage(data: data) else { return }
+            DispatchQueue.main.async {
+                guard let self = self, self.current?.videoId == track.videoId else { return }
+                self.artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+                self.artworkFor = track.videoId
+                self.updateNowPlaying(force: true)
+            }
+        }.resume()
+    }
+}
