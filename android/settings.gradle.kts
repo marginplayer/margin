@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "MarginProto"
+rootProject.name = "Margin"
 include(":app")

@@ -1,6 +1,7 @@
 /**
- * Runs inside the hidden YouTube Music page of the iPhone app (injected by
- * ios/Margin/HiddenPlayer.swift, bundled to player.js by scripts/build-ios-web.mjs).
+ * Runs inside the hidden YouTube Music page of the iPhone and Android apps
+ * (injected by ios/Margin/HiddenPlayer.swift and android/…/HiddenPlayer.kt,
+ * bundled to player.js by scripts/build-ios-web.mjs and build-android-web.mjs).
  *
  * Same job as electron/player.ts on the desktop, but the loop lives in the page
  * itself: with the phone locked, only this page (it plays the music) is sure to
@@ -45,7 +46,9 @@ declare global {
 
   const post = (m: Message) => {
     try {
-      window.webkit?.messageHandlers?.player?.postMessage(m);
+      // iPhone: WKScriptMessageHandler; Android: addJavascriptInterface (text only)
+      if (window.MarginPlayer) window.MarginPlayer.postMessage(JSON.stringify(m));
+      else window.webkit?.messageHandlers?.player?.postMessage(m);
     } catch {
       // the app is going away
     }

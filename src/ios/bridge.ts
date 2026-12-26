@@ -1,11 +1,14 @@
 /**
- * iPhone version of the Electron bridge (window.marginAPI).
+ * Phone version of the Electron bridge (window.marginAPI), for the iPhone app
+ * (ios/Margin) and the Android app (android/).
  *
- * The interface runs in a WKWebView of the native app (ios/Margin). Calls that
- * need the phone (the hidden YouTube Music player, network requests without
- * CORS, the lock screen) are sent to Swift through `webkit.messageHandlers.margin`,
- * which answers with a promise. Search, radio and lyrics reuse the desktop code
- * in src/core, with Swift doing the HTTP requests.
+ * The interface runs in a web view of the native app. Calls that need the phone
+ * (the hidden YouTube Music player, network requests without CORS, the lock
+ * screen) go to native code: on iPhone through `webkit.messageHandlers.margin`,
+ * which answers with a promise; on Android through `MarginAndroid.postMessage`,
+ * which answers later with `__marginNative.reply(id, error, value)`. Search,
+ * radio and lyrics reuse the desktop code in src/core, with the native side
+ * doing the HTTP requests.
  */
 import type {
   AccountState,
@@ -24,11 +27,27 @@ interface NativeHandler {
   postMessage(message: { method: string; args?: unknown }): Promise<any>;
 }
 
+/** Objects the Android app puts in its pages (addJavascriptInterface). */
+interface AndroidHost {
+  postMessage(json: string): void;
+  version(): string;
+}
+
 declare global {
   interface Window {
     __MARGIN_IOS__?: { version: string };
-    /** Swift calls `__marginNative.emit(name, payload)` to send events. */
-    __marginNative?: { emit: (name: string, payload: unknown) => void };
+    /** The Android app's bridge (android/…/MainActivity.kt) */
+    MarginAndroid?: AndroidHost;
+    /** The Android app's hidden YouTube Music page (android/…/HiddenPlayer.kt) */
+    MarginPlayer?: { postMessage(json: string): void };
+    /**
+     * The native side calls `__marginNative.emit(name, payload)` to send events,
+     * and on Android `__marginNative.reply(id, error, value)` to answer a call.
+     */
+    __marginNative?: {
+      emit: (name: string, payload: unknown) => void;
+      reply?: (id: number, error: string | null, value: unknown) => void;
+    };
     /** `margin`: the interface's bridge; `player`: the hidden YouTube Music page. */
     webkit?: { messageHandlers?: { margin?: NativeHandler; player?: { postMessage(m: unknown): unknown } } };
   }
@@ -38,7 +57,28 @@ export function isIOSApp(): boolean {
   return Boolean(window.__MARGIN_IOS__ && window.webkit?.messageHandlers?.margin);
 }
 
+export function isAndroidApp(): boolean {
+  return Boolean(window.MarginAndroid);
+}
+
+/** Calls waiting for the Android app's answer, by id */
+const pendingCalls = new Map<number, { resolve: (value: any) => void; reject: (err: Error) => void }>();
+let nextCallId = 1;
+
 function native<T = unknown>(method: string, args?: unknown): Promise<T> {
+  const android = window.MarginAndroid;
+  if (android) {
+    return new Promise<T>((resolve, reject) => {
+      const id = nextCallId++;
+      pendingCalls.set(id, { resolve, reject });
+      try {
+        android.postMessage(JSON.stringify({ id, method, args: args ?? {} }));
+      } catch (err) {
+        pendingCalls.delete(id);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
+    });
+  }
   return window.webkit!.messageHandlers!.margin!.postMessage({ method, args });
 }
 
@@ -105,7 +145,9 @@ const lyricsCache: LyricsCache = {
 };
 
 export function installIOSApi() {
-  const version = window.__MARGIN_IOS__?.version ?? '0.0.0';
+  const android = isAndroidApp();
+  const phone = android ? 'Android' : 'iPhone';
+  const version = (android ? window.MarginAndroid!.version() : window.__MARGIN_IOS__?.version) ?? '0.0.0';
   const ytmusic = createYtMusic(http);
   const lyricsInflight = new Map<string, Promise<LyricsResult>>();
   const getLyrics: MarginAPI['getLyrics'] = (track) => {
@@ -115,7 +157,7 @@ export function installIOSApi() {
     const p = fetchLyrics(track, {
       http,
       cache: lyricsCache,
-      userAgent: `Margin/${version} iPhone (https://github.com/marginplayer/margin)`,
+      userAgent: `Margin/${version} ${phone} (https://github.com/marginplayer/margin)`,
     }).finally(() => lyricsInflight.delete(key));
     lyricsInflight.set(key, p);
     return p;
@@ -131,10 +173,17 @@ export function installIOSApi() {
         }
       });
     },
+    reply(id, error, value) {
+      const call = pendingCalls.get(id);
+      if (!call) return;
+      pendingCalls.delete(id);
+      if (error) call.reject(new Error(error));
+      else call.resolve(value);
+    },
   };
 
   const signedOut: AccountState = { signedIn: false };
-  const notOnIPhone = () => Promise.reject(new Error('Not available on iPhone yet.'));
+  const notOnIPhone = () => Promise.reject(new Error(`Not available on ${phone} yet.`));
   const noUpdates: UpdateStatus = { state: 'dev' };
 
   const api: MarginAPI = {
