@@ -47,6 +47,8 @@ export interface PlayStats {
     track: Track;
     count: number;
     lastPlayed: number;
+    /** plays per calendar year ("2026": 12), counted since Rewind was added */
+    years?: Record<string, number>;
   };
 }
 

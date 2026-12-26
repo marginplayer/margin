@@ -420,3 +420,9 @@ html.ios .lyrics-scroll.size-large {
 html.ios .stage-controls-row .ghost-btn {
   min-height: 38px;
 }
+
+/* home: the page already has the phone's side margins */
+html.ios .h2-page {
+  padding: 4px 0 40px;
+  gap: 26px;
+}

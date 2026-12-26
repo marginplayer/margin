@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Music2, Trash2, X } from 'lucide-react';
 import { TitleBar } from './components/TitleBar';
 import { Sidebar, type AppView, type Playlist } from './components/Sidebar';
+import { yearsSoFar } from './rewind';
+import { RewindView } from './components/RewindView';
 import { HomeView } from './components/HomeView';
 import { SearchPanel } from './components/SearchPanel';
 import { PlaylistsView } from './components/PlaylistsView';
@@ -442,12 +444,15 @@ export function App() {
     });
     setPlayStats((prev) => {
       const existing = prev[track.videoId];
+      const year = String(new Date().getFullYear());
+      const years = { ...yearsSoFar(existing), [year]: (yearsSoFar(existing)[year] ?? 0) + 1 };
       return {
         ...prev,
         [track.videoId]: {
           track,
           count: (existing?.count ?? 0) + 1,
           lastPlayed: Date.now(),
+          years,
         },
       };
     });
@@ -923,6 +928,22 @@ export function App() {
     };
   }, [queueOpen]);
 
+  // Plays a mix built from a search (an artist's name, a mood)
+  const playMix = async (q: string) => {
+    setIsSearching(true);
+    try {
+      const list = await window.marginAPI.searchMusic(q);
+      if (list.length > 0) {
+        setResults(list);
+        playTrack(list[0], list);
+      } else {
+        handleSearch(q);
+      }
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
   const activePlaylist =
     view.type === 'playlist' ? playlists.find((p) => p.id === view.id) : undefined;
   const backdropSrc = currentTrack?.thumbnailHd || currentTrack?.thumbnail || '';
@@ -1001,21 +1022,20 @@ export function App() {
               onTogglePlay={togglePlay}
               onStartWave={startMarginRadio}
               radioOn={radioOn}
-              onPlayMix={async (q) => {
-                setIsSearching(true);
-                try {
-                  const list = await window.marginAPI.searchMusic(q);
-                  if (list.length > 0) {
-                    setResults(list);
-                    playTrack(list[0], list);
-                  } else {
-                    handleSearch(q);
-                  }
-                } finally {
-                  setIsSearching(false);
-                }
-              }}
+              onPlayMix={playMix}
               onNavigate={setView}
+            />
+          )}
+
+          {view.type === 'rewind' && (
+            <RewindView
+              year={view.year}
+              playStats={playStats}
+              currentTrack={currentTrack}
+              isPlaying={isPlaying}
+              onSelectTrack={playTrack}
+              onTogglePlay={togglePlay}
+              onPlayMix={playMix}
             />
           )}
 
