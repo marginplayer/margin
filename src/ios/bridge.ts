@@ -22,6 +22,7 @@ import type { HttpFetch } from '../core/http';
 import { createYtMusic } from '../core/ytmusic';
 import { fetchLyrics, type LyricsCache } from '../core/lyrics';
 import { createPhoneAccount } from './account';
+import { createSpotify } from '../core/spotify';
 import { createPhoneUpdates } from './updates';
 
 interface NativeHandler {
@@ -112,6 +113,7 @@ const http: HttpFetch = async (url, init = {}) => {
     ok: res.status >= 200 && res.status < 300,
     status: res.status,
     json: async () => JSON.parse(res.body),
+    text: async () => res.body,
   };
 };
 
@@ -184,6 +186,7 @@ export function installIOSApi() {
   };
 
   const account = createPhoneAccount(native, http);
+  const spotify = createSpotify(http);
   const updates = createPhoneUpdates(native, http, on, version, android);
   const notOnIPhone = () => Promise.reject(new Error(`Not available on ${phone} yet.`));
 
@@ -229,6 +232,8 @@ export function installIOSApi() {
 
     // optional Discord account: library sync and the Now Playing card
     ...account,
+
+    spotifyRead: (link) => spotify.read(link),
 
     // your own audio files: the phone reads and plays them itself
     // (android/…/LocalFiles.kt, ios/Margin/LocalFiles.swift)

@@ -52,6 +52,23 @@ export interface PlayStats {
   };
 }
 
+/** A song of a Spotify playlist (src/core/spotify.ts) */
+export interface SpotifyTrack {
+  title: string;
+  artists: string[];
+  durationMs: number;
+}
+
+export interface SpotifyList {
+  kind: 'playlist' | 'album' | 'track';
+  name: string;
+  owner?: string;
+  cover: string;
+  tracks: SpotifyTrack[];
+  /** Spotify's page shows at most 100 songs: the playlist may have more */
+  maybeMore: boolean;
+}
+
 /** The user's own audio files (electron/localFiles.ts) */
 export interface LocalLibrary {
   folders: string[];
@@ -140,6 +157,8 @@ export interface MarginAPI {
   shareNowPlaying: (payload: NowPlayingPayload) => void;
   stopSharingNowPlaying: () => void;
   onAccountChanged: (callback: (state: AccountState) => void) => () => void;
+  /** Reads a public Spotify playlist, album or song link (to import it) */
+  spotifyRead?: (link: string) => Promise<SpotifyList>;
   /** Your own audio files */
   /** true on the phones: the native side plays `local:` tracks itself */
   localNative?: boolean;

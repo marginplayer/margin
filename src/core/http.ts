@@ -6,6 +6,8 @@ export interface HttpResponse {
   ok: boolean;
   status: number;
   json(): Promise<any>;
+  /** the body as text (web pages) */
+  text?(): Promise<string>;
 }
 
 export type HttpFetch = (

@@ -9,6 +9,7 @@ import { DiscordRPCClient } from './discord';
 import { AppUpdater } from './updater';
 import { AccountManager } from './account';
 import { LocalFiles } from './localFiles';
+import { createSpotify } from '../src/core/spotify';
 
 let mainWindow: BrowserWindow | null = null;
 let staticServer: http.Server | null = null;
@@ -237,6 +238,10 @@ app.whenReady().then(() => {
     const safe = String(version).replace(/[^0-9A-Za-z.\-]/g, '');
     shell.openExternal(`https://github.com/marginplayer/margin/releases/tag/v${safe}`);
   });
+
+  // Import from Spotify: reads the public page of a playlist (see src/core/spotify.ts)
+  const spotify = createSpotify(fetch);
+  ipcMain.handle('spotify:read', (_event, link: string) => spotify.read(String(link)));
 
   // Your own audio files, played offline
   const localFiles = new LocalFiles((lib) => mainWindow?.webContents.send('local:changed', lib));

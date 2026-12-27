@@ -1,6 +1,7 @@
 import {
   AlignLeft,
   Clock,
+  Download,
   FolderOpen,
   Heart,
   Home,
@@ -27,7 +28,8 @@ export type AppView =
   | { type: 'lyrics' }
   | { type: 'settings' }
   | { type: 'rewind'; year: number }
-  | { type: 'local' };
+  | { type: 'local' }
+  | { type: 'spotify' };
 
 export interface Playlist {
   id: string;
@@ -173,6 +175,17 @@ export function Sidebar({
 
       <div className="sidebar-heading">
         <span>Playlists</span>
+        {window.marginAPI.spotifyRead && (
+          <button
+            type="button"
+            className="sidebar-add-btn"
+            onClick={() => onNavigate({ type: 'spotify' })}
+            title="Import from Spotify"
+            aria-label="Import from Spotify"
+          >
+            <Download size={13} />
+          </button>
+        )}
         <button
           type="button"
           className="sidebar-add-btn"

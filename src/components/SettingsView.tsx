@@ -1,4 +1,4 @@
-import { Check, Copy, Download, LogOut, Sparkles, Moon, RefreshCw, RotateCw, Sun, Trash2, Upload } from 'lucide-react';
+import { Check, Copy, Download, ListPlus, LogOut, Sparkles, Moon, RefreshCw, RotateCw, Sun, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { AccentTheme, UpdateStatus, AudioEffects } from '../types';
 import { useAccount } from '../useAccount';
@@ -39,6 +39,7 @@ interface SettingsViewProps {
   recentCount: number;
   onExportLibrary: () => void;
   onImportLibrary: (json: string) => void;
+  onImportSpotify?: () => void;
 }
 
 const ACCENTS: Array<{ id: AccentTheme; label: string; swatch: string }> = [
@@ -71,6 +72,7 @@ export function SettingsView({
   recentCount,
   onExportLibrary,
   onImportLibrary,
+  onImportSpotify,
 }: SettingsViewProps) {
   const { account, loginPhase, login, cancel, logout } = useAccount();
   const sync = useSyncStatus();
@@ -448,6 +450,22 @@ export function SettingsView({
 
         <h2 className="settings-section-title">Library</h2>
         <section className="settings-card">
+          {onImportSpotify && (
+            <div className="setting-row">
+              <div>
+                <div className="setting-title">Import from Spotify</div>
+                <div className="setting-desc">
+                  Paste a Spotify playlist link: Margin finds the same songs on YouTube Music and makes a playlist.
+                </div>
+              </div>
+              <div className="setting-actions">
+                <button type="button" className="ghost-btn" onClick={onImportSpotify}>
+                  <ListPlus size={13} />
+                  <span>Import</span>
+                </button>
+              </div>
+            </div>
+          )}
           <div className="setting-row">
             <div>
               <div className="setting-title">Library backup</div>

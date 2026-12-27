@@ -16,6 +16,7 @@ const api: MarginAPI = {
   getRelatedTracks: (videoId) => ipcRenderer.invoke('music:related', videoId),
   prefetchTrack: (track) => ipcRenderer.send('music:prefetch', track),
   playerLoad: (videoId) => ipcRenderer.invoke('player:load', videoId),
+  spotifyRead: (link) => ipcRenderer.invoke('spotify:read', link),
   localLibrary: () => ipcRenderer.invoke('local:library'),
   localAddFolder: () => ipcRenderer.invoke('local:addFolder'),
   localRemoveFolder: (folder) => ipcRenderer.invoke('local:removeFolder', folder),

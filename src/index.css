@@ -2409,3 +2409,169 @@ input:focus-visible {
   display: flex;
   gap: 8px;
 }
+
+/* Import from Spotify */
+.spotify-import {
+  max-width: 720px;
+}
+.spi-card {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.spi-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.spi-tabs button {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.spi-tabs button.active {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+.spi-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+.spi-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.spi-textarea {
+  min-height: 150px;
+  resize: vertical;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.spi-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.spi-error {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #ff8a8a;
+}
+.spi-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.spi-cover {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.spi-head-text {
+  flex: 1;
+  min-width: 0;
+}
+.spi-name {
+  font-weight: 600;
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spi-sub {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.spi-progress {
+  width: 100%;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.spi-progress div {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+.spi-save {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.spi-save .spi-input {
+  flex: 1;
+}
+.spi-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+.spi-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.spi-art {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.spi-track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+.spi-track span,
+.spi-track small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spi-track small {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.spi-missing-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 6px;
+}
+.spi-missing .spi-track span {
+  color: var(--text-secondary);
+}

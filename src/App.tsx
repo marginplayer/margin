@@ -5,6 +5,7 @@ import { Sidebar, type AppView, type Playlist } from './components/Sidebar';
 import { yearsSoFar } from './rewind';
 import { RewindView } from './components/RewindView';
 import { LocalFolders } from './components/LocalFolders';
+import { SpotifyImportView } from './components/SpotifyImportView';
 import { isLocalId } from './localPlayback';
 import type { LocalLibrary } from './types';
 import { HomeView } from './components/HomeView';
@@ -394,6 +395,19 @@ export function App() {
       setPlaylists((prev) => [...prev, { id, name, tracks: [] }]);
       setView({ type: 'playlist', id });
       showToast(`Created "${name}"`);
+    },
+    [showToast]
+  );
+
+  /** Import from Spotify: a new playlist with the songs found */
+  const createPlaylistFrom = useCallback(
+    (name: string, tracks: Track[]) => {
+      const id = `pl_${Date.now()}`;
+      const seen = new Set<string>();
+      const unique = tracks.filter((t) => !seen.has(t.videoId) && seen.add(t.videoId));
+      setPlaylists((prev) => [...prev, { id, name, tracks: unique }]);
+      setView({ type: 'playlist', id });
+      showToast(`Created "${name}" (${unique.length} songs)`);
     },
     [showToast]
   );
@@ -1051,6 +1065,10 @@ export function App() {
             />
           )}
 
+          {view.type === 'spotify' && (
+            <SpotifyImportView onCreate={createPlaylistFrom} onSearchSong={(q) => handleSearch(q)} />
+          )}
+
           {view.type === 'local' && (
             <PlaylistsView
               title="Your Files"
@@ -1222,6 +1240,7 @@ export function App() {
               settings={settings}
               onUpdate={updateSettings}
               onClearRecent={clearRecent}
+              onImportSpotify={window.marginAPI.spotifyRead ? () => setView({ type: 'spotify' }) : undefined}
               recentCount={recentTracks.length}
               onExportLibrary={() => {
                 const data = {
