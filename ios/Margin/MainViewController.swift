@@ -6,6 +6,8 @@ import WebKit
 /// which src/ios/bridge.ts implements by calling `webkit.messageHandlers.margin`.
 final class MainViewController: UIViewController, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
     private let playback = Playback()
+    /// Your Files: the user's own audio files
+    private let localFiles = LocalFiles()
     private var webView: WKWebView!
 
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
@@ -17,7 +19,9 @@ final class MainViewController: UIViewController, WKScriptMessageHandlerWithRepl
 
         let config = WKWebViewConfiguration()
         if let root = Bundle.main.url(forResource: "web", withExtension: nil) {
-            config.setURLSchemeHandler(AppSchemeHandler(root: root), forURLScheme: AppSchemeHandler.scheme)
+            config.setURLSchemeHandler(
+                AppSchemeHandler(root: root, covers: localFiles.coverDir), forURLScheme: AppSchemeHandler.scheme
+            )
         } else {
             DebugLog.add("app: the interface (web/) is missing from the app")
         }
@@ -60,6 +64,10 @@ final class MainViewController: UIViewController, WKScriptMessageHandlerWithRepl
         view.addSubview(playerView)
 
         playback.emit = { [weak self] name, payload in self?.emit(name, payload) }
+        playback.files = localFiles
+        localFiles.onChange = { [weak self] lib in self?.emit("localLibrary", lib) }
+        // files added in the Files app while Margin was closed
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.localFiles.rescan() }
         webView.load(URLRequest(url: AppSchemeHandler.startURL))
     }
 
@@ -121,11 +129,23 @@ final class MainViewController: UIViewController, WKScriptMessageHandlerWithRepl
         case "player.seek":
             playback.seek(number("seconds"))
         case "player.volume":
-            playback.player.setVolume(number("volume"))
+            playback.setVolume(number("volume"))
         case "player.muted":
-            playback.player.setMuted(args["muted"] as? Bool ?? false)
+            playback.setMuted(args["muted"] as? Bool ?? false)
         case "player.effects":
-            playback.player.setEffects(args)
+            playback.setEffects(args)
+        case "local.library":
+            replyHandler(localFiles.library(), nil)
+            return
+        case "local.add":
+            localFiles.add(from: self) { lib in replyHandler(lib, nil) }
+            return
+        case "local.remove":
+            localFiles.remove(args["folder"] as? String ?? "", from: self) { lib in replyHandler(lib, nil) }
+            return
+        case "local.rescan":
+            localFiles.rescan { lib in replyHandler(lib, nil) }
+            return
         case "queue":
             playback.setQueue(args)
         case "openURL":

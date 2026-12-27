@@ -32,6 +32,11 @@ struct QueueTrack {
 /// foreground, tells the interface which song it is on (`nativeAdvance`).
 final class Playback: NSObject {
     let player = HiddenPlayer()
+    /// Your Files: the user's own audio files, played without the YouTube page
+    let local = LocalPlayer()
+    var files: LocalFiles?
+    /// the current song is one of the user's files
+    private var usingLocal = false
     /// Sends an event to the interface: name, JSON-friendly payload
     var emit: ((String, Any) -> Void)?
 
@@ -62,7 +67,15 @@ final class Playback: NSObject {
 
     override init() {
         super.init()
-        player.onState = { [weak self] state in self?.playerState(state) }
+        // only the player of the current song speaks
+        player.onState = { [weak self] state in
+            guard let self = self, !self.usingLocal else { return }
+            self.playerState(state)
+        }
+        local.onState = { [weak self] state in
+            guard let self = self, self.usingLocal else { return }
+            self.playerState(state)
+        }
         player.onMediaKey = { [weak self] key in self?.pageMediaKey(key) }
 
         let nc = NotificationCenter.default
@@ -88,6 +101,45 @@ final class Playback: NSObject {
         player.warmUp()
     }
 
+    // MARK: - The two players: YouTube page, or one of the user's files
+
+    private func engLoad(_ videoId: String) {
+        if videoId.hasPrefix("local:") {
+            if !usingLocal { player.pause() }
+            usingLocal = true
+            guard let url = files?.url(of: videoId) else {
+                DebugLog.add("local: \(videoId) isn't in Your Files any more")
+                local.stop()
+                playerState(["isPlaying": false])
+                return
+            }
+            local.load(url)
+        } else {
+            if usingLocal { local.stop() }
+            usingLocal = false
+            player.load(videoId)
+        }
+    }
+
+    private func engPlay() { if usingLocal { local.play() } else { player.play() } }
+    private func engPause() { if usingLocal { local.pause() } else { player.pause() } }
+    private func engSeek(_ seconds: Double) { if usingLocal { local.seek(seconds) } else { player.seek(seconds) } }
+
+    func setVolume(_ value: Double) {
+        player.setVolume(value)
+        local.setVolume(value)
+    }
+
+    func setMuted(_ value: Bool) {
+        player.setMuted(value)
+        local.setMuted(value)
+    }
+
+    func setEffects(_ value: [String: Any]) {
+        player.setEffects(value)
+        local.setEffects(value)
+    }
+
     // MARK: - From the interface
 
     func uiReady() {
@@ -106,20 +158,20 @@ final class Playback: NSObject {
         advancedTo = nil
         position = 0
         duration = 0
-        player.load(videoId)
+        engLoad(videoId)
     }
 
     func play() {
-        player.play()
+        engPlay()
     }
 
     func pause() {
-        player.pause()
+        engPause()
     }
 
     func seek(_ seconds: Double) {
         position = seconds
-        player.seek(seconds)
+        engSeek(seconds)
         updateNowPlaying(force: true)
     }
 
@@ -178,8 +230,8 @@ final class Playback: NSObject {
     /// Next song without the interface (end of a song, or the lock screen's "next").
     private func advance() {
         if repeatOne {
-            player.seek(0)
-            player.play()
+            engSeek(0)
+            engPlay()
             return
         }
         guard !upNext.isEmpty else { return }
@@ -205,7 +257,7 @@ final class Playback: NSObject {
         pendingState = nil
         position = 0
         duration = track.duration
-        player.load(track.videoId)
+        engLoad(track.videoId)
         updateNowPlaying(force: true)
     }
 
@@ -355,7 +407,7 @@ final class Playback: NSObject {
     }
 
     private func loadArtwork(_ track: QueueTrack) {
-        guard artworkLoading != track.videoId, let url = URL(string: track.artwork) else { return }
+        guard artworkLoading != track.videoId, let url = files?.coverFile(track.artwork) ?? URL(string: track.artwork) else { return }
         artworkLoading = track.videoId
         URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
             guard let data = data, let image = UIImage(data: data) else { return }
