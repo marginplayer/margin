@@ -11,6 +11,7 @@
  * doing the HTTP requests.
  */
 import type {
+  LocalLibrary,
   LyricsResult,
   MarginAPI,
   MediaKey,
@@ -228,6 +229,15 @@ export function installIOSApi() {
 
     // optional Discord account: library sync and the Now Playing card
     ...account,
+
+    // your own audio files: the phone reads and plays them itself
+    // (android/…/LocalFiles.kt, ios/Margin/LocalFiles.swift)
+    localNative: true,
+    localLibrary: () => native<LocalLibrary>('local.library'),
+    localAddFolder: () => native<LocalLibrary>('local.add'),
+    localRemoveFolder: (folder) => native<LocalLibrary>('local.remove', { folder }),
+    localRescan: () => native<LocalLibrary>('local.rescan'),
+    onLocalLibrary: (cb) => on<LocalLibrary>('localLibrary', cb),
 
     windowMinimize: () => {},
     windowMaximize: () => {},

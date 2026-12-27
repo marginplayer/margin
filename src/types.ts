@@ -140,7 +140,9 @@ export interface MarginAPI {
   shareNowPlaying: (payload: NowPlayingPayload) => void;
   stopSharingNowPlaying: () => void;
   onAccountChanged: (callback: (state: AccountState) => void) => () => void;
-  /** Your own audio files (desktop only for now) */
+  /** Your own audio files */
+  /** true on the phones: the native side plays `local:` tracks itself */
+  localNative?: boolean;
   localLibrary?: () => Promise<LocalLibrary>;
   localAddFolder?: () => Promise<LocalLibrary>;
   localRemoveFolder?: (folder: string) => Promise<LocalLibrary>;

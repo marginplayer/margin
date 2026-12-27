@@ -82,6 +82,8 @@ class MainActivity : Activity(), SensorEventListener {
 
         assets = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            // covers of Your Files (LocalFiles)
+            .addPathHandler("/local-covers/", WebViewAssetLoader.InternalStoragePathHandler(this, localFiles.coverDir.apply { mkdirs() }))
             .build()
         ui = buildInterface()
         root.addView(ui, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -89,6 +91,9 @@ class MainActivity : Activity(), SensorEventListener {
         // the hidden YouTube Music player goes on top (4 × 4 pixels, nearly transparent)
         playback = Playback(this, root)
         playback.emit = { name, payload -> emit(name, payload) }
+        playback.files = localFiles
+        // files added or removed while Margin was closed
+        ui.postDelayed({ localFiles.rescan() }, 6000)
 
         ui.loadUrl(START_URL)
         sensors = getSystemService(Context.SENSOR_SERVICE) as SensorManager?
@@ -201,6 +206,37 @@ class MainActivity : Activity(), SensorEventListener {
     /** Margin's own updates (APK from the latest GitHub release) */
     private val updater by lazy { Updater(this) { name, payload -> emit(name, payload) } }
 
+    /** Your Files: the user's own audio files */
+    private val localFiles by lazy { LocalFiles(this) { emit("localLibrary", it) } }
+    private var folderPicked: ((JSONObject) -> Unit)? = null
+
+    /** Android's folder picker; the app keeps read access to the folder chosen. */
+    private fun pickFolder(done: (JSONObject) -> Unit) {
+        folderPicked?.invoke(localFiles.library())
+        folderPicked = done
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+        )
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, PICK_FOLDER)
+        } catch (e: Exception) {
+            DebugLog.add("local: no folder picker: ${e.message}")
+            folderPicked = null
+            done(localFiles.library())
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != PICK_FOLDER) return
+        val done = folderPicked ?: return
+        folderPicked = null
+        localFiles.folderPicked(if (resultCode == RESULT_OK) data?.data else null, done)
+    }
+
     /** Discord sign-in sheet while it's open */
     private var login: DiscordLogin? = null
 
@@ -236,9 +272,25 @@ class MainActivity : Activity(), SensorEventListener {
             "player.play" -> playback.play()
             "player.pause" -> playback.pause()
             "player.seek" -> playback.seek(args.optDouble("seconds", 0.0))
-            "player.volume" -> playback.player.setVolume(args.optDouble("volume", 1.0))
-            "player.muted" -> playback.player.setMuted(args.optBoolean("muted", false))
-            "player.effects" -> playback.player.setEffects(args)
+            "player.volume" -> playback.setVolume(args.optDouble("volume", 1.0))
+            "player.muted" -> playback.setMuted(args.optBoolean("muted", false))
+            "player.effects" -> playback.setEffects(args)
+            "local.library" -> {
+                reply(localFiles.library())
+                return
+            }
+            "local.add" -> {
+                pickFolder { reply(it) }
+                return
+            }
+            "local.remove" -> {
+                localFiles.remove(args.optString("folder")) { reply(it) }
+                return
+            }
+            "local.rescan" -> {
+                localFiles.rescan { reply(it) }
+                return
+            }
             "queue" -> playback.setQueue(args)
             "openURL" -> openExternal(args.optString("url"))
             "account.login" -> {
@@ -332,6 +384,7 @@ class MainActivity : Activity(), SensorEventListener {
 
     companion object {
         private const val APP_HOST = "appassets.androidplatform.net"
+        private const val PICK_FOLDER = 41
         private const val START_URL = "https://$APP_HOST/assets/web/index.html"
         private val BACKGROUND = Color.rgb(18, 16, 20)
     }

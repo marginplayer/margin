@@ -14,7 +14,18 @@ import type { AudioEffects, MarginAPI, PlayerState } from './types';
 export const isLocalId = (videoId: string | null | undefined) => Boolean(videoId?.startsWith('local:'));
 
 export function installLocalPlayback(api: MarginAPI) {
-  if (!api.localLibrary) return; // not on this platform (yet)
+  if (!api.localLibrary) return; // not on this platform
+
+  // radio / "up next" suggestions: nothing to fetch from YouTube for a file
+  const related = api.getRelatedTracks;
+  const prefetch = api.prefetchTrack;
+  api.getRelatedTracks = (videoId) => (isLocalId(videoId) ? Promise.resolve([]) : related(videoId));
+  api.prefetchTrack = (track) => {
+    if (isLocalId(track.videoId)) api.getLyrics(track).catch(() => {});
+    else prefetch(track);
+  };
+  // the phones play the files natively (lock screen, background)
+  if (api.localNative) return;
 
   let mediaBase = '';
   const refreshBase = () =>
@@ -70,8 +81,6 @@ export function installLocalPlayback(api: MarginAPI) {
     playerSetMuted: api.playerSetMuted,
     playerSetEffects: api.playerSetEffects,
     onPlayerState: api.onPlayerState,
-    getRelatedTracks: api.getRelatedTracks,
-    prefetchTrack: api.prefetchTrack,
   };
 
   api.playerLoad = async (videoId) => {
@@ -136,11 +145,5 @@ export function installLocalPlayback(api: MarginAPI) {
       listeners.delete(cb);
       off();
     };
-  };
-  // radio / "up next" suggestions: nothing to fetch from YouTube for a file
-  api.getRelatedTracks = (videoId) => (isLocalId(videoId) ? Promise.resolve([]) : original.getRelatedTracks(videoId));
-  api.prefetchTrack = (track) => {
-    if (isLocalId(track.videoId)) api.getLyrics(track).catch(() => {});
-    else original.prefetchTrack(track);
   };
 }

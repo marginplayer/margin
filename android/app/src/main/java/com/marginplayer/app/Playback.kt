@@ -69,6 +69,11 @@ data class QueueTrack(
  */
 class Playback(private val context: Context, container: ViewGroup) {
     val player = HiddenPlayer(context, container)
+    /** Your Files: the user's own audio files, played without the YouTube page */
+    val local = LocalPlayer(context)
+    var files: LocalFiles? = null
+    /** the current song is one of the user's files */
+    private var usingLocal = false
     /** Sends an event to the interface: name, JSON-friendly payload */
     var emit: ((String, Any?) -> Unit)? = null
 
@@ -137,7 +142,9 @@ class Playback(private val context: Context, container: ViewGroup) {
 
     init {
         instance = this
-        player.onState = { playerState(it) }
+        // only the player of the current song speaks
+        player.onState = { if (!usingLocal) playerState(it) }
+        local.onState = { if (usingLocal) playerState(it) }
         player.onMediaKey = { pageMediaKey(it) }
         player.attach()
 
@@ -167,6 +174,47 @@ class Playback(private val context: Context, container: ViewGroup) {
         session.release()
         context.stopService(Intent(context, PlaybackService::class.java))
         player.destroy()
+        local.stop()
+    }
+
+    // ---- the two players: YouTube page, or one of the user's files ---------------
+
+    private fun engLoad(videoId: String) {
+        if (videoId.startsWith("local:")) {
+            if (!usingLocal) player.pause()
+            usingLocal = true
+            val uri = files?.uriOf(videoId)
+            if (uri == null) {
+                DebugLog.add("local: $videoId isn't in Your Files any more")
+                local.stop()
+                playerState(JSONObject().put("isPlaying", false))
+                return
+            }
+            local.load(uri)
+        } else {
+            if (usingLocal) local.stop()
+            usingLocal = false
+            player.load(videoId)
+        }
+    }
+
+    private fun engPlay() = if (usingLocal) local.play() else player.play()
+    private fun engPause() = if (usingLocal) local.pause() else player.pause()
+    private fun engSeek(seconds: Double) = if (usingLocal) local.seek(seconds) else player.seek(seconds)
+
+    fun setVolume(value: Double) {
+        player.setVolume(value)
+        local.setVolume(value)
+    }
+
+    fun setMuted(value: Boolean) {
+        player.setMuted(value)
+        local.setMuted(value)
+    }
+
+    fun setEffects(value: JSONObject) {
+        player.setEffects(value)
+        local.setEffects(value)
     }
 
     // ---- from the interface -------------------------------------------------
@@ -186,16 +234,16 @@ class Playback(private val context: Context, container: ViewGroup) {
         position = 0.0
         duration = 0.0
         requestFocus()
-        player.load(videoId)
+        engLoad(videoId)
     }
 
     fun play() {
         requestFocus()
-        player.play()
+        engPlay()
     }
 
     fun pause() {
-        player.pause()
+        engPause()
     }
 
     fun togglePlayPause() {
@@ -204,7 +252,7 @@ class Playback(private val context: Context, container: ViewGroup) {
 
     fun seek(seconds: Double) {
         position = seconds
-        player.seek(seconds)
+        engSeek(seconds)
         updateSession(force = true)
     }
 
@@ -288,8 +336,8 @@ class Playback(private val context: Context, container: ViewGroup) {
     /** Next song without the interface (end of a song, or "next" in the notification). */
     private fun advance() {
         if (repeatOne) {
-            player.seek(0.0)
-            player.play()
+            engSeek(0.0)
+            engPlay()
             return
         }
         if (upNext.isEmpty()) return
@@ -315,7 +363,7 @@ class Playback(private val context: Context, container: ViewGroup) {
         pendingState = null
         position = 0.0
         duration = track.duration
-        player.load(track.videoId)
+        engLoad(track.videoId)
         updateSession(force = true)
     }
 
@@ -379,7 +427,7 @@ class Playback(private val context: Context, container: ViewGroup) {
             AudioManager.AUDIOFOCUS_GAIN -> {
                 hasFocus = true
                 DebugLog.add("audio focus back${if (resumeOnFocus) ", resuming" else ""}")
-                if (resumeOnFocus) player.play()
+                if (resumeOnFocus) engPlay()
                 resumeOnFocus = false
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
@@ -397,7 +445,7 @@ class Playback(private val context: Context, container: ViewGroup) {
                 DebugLog.add("audio focus lost for a moment (call, alarm)")
                 if (isPlaying) {
                     resumeOnFocus = true
-                    player.pause()
+                    engPause()
                 }
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> DebugLog.add("audio focus: lowering the volume for a moment")
@@ -485,9 +533,11 @@ class Playback(private val context: Context, container: ViewGroup) {
     private fun loadArtwork(track: QueueTrack) {
         if (artworkLoading == track.videoId || track.artwork.isEmpty()) return
         artworkLoading = track.videoId
+        val file = files?.coverFile(track.artwork)
         io.execute {
             val bitmap = try {
-                URL(track.artwork).openStream().use { BitmapFactory.decodeStream(it) }
+                if (file != null) BitmapFactory.decodeFile(file.path)
+                else URL(track.artwork).openStream().use { BitmapFactory.decodeStream(it) }
             } catch (e: Exception) {
                 null
             }

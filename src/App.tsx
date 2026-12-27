@@ -1054,7 +1054,7 @@ export function App() {
           {view.type === 'local' && (
             <PlaylistsView
               title="Your Files"
-              subtitle="On this computer"
+              subtitle={document.documentElement.classList.contains('ios') ? 'On this phone' : 'On this computer'}
               tracks={localLib?.tracks ?? []}
               currentTrack={currentTrack}
               isPlaying={isPlaying}
