@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type {
   AccountState,
   DiscordPresencePayload,
+  LocalLibrary,
   MarginAPI,
   MediaKey,
   PlayerState,
@@ -15,6 +16,15 @@ const api: MarginAPI = {
   getRelatedTracks: (videoId) => ipcRenderer.invoke('music:related', videoId),
   prefetchTrack: (track) => ipcRenderer.send('music:prefetch', track),
   playerLoad: (videoId) => ipcRenderer.invoke('player:load', videoId),
+  localLibrary: () => ipcRenderer.invoke('local:library'),
+  localAddFolder: () => ipcRenderer.invoke('local:addFolder'),
+  localRemoveFolder: (folder) => ipcRenderer.invoke('local:removeFolder', folder),
+  localRescan: () => ipcRenderer.invoke('local:rescan'),
+  onLocalLibrary: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, lib: LocalLibrary) => callback(lib);
+    ipcRenderer.on('local:changed', listener);
+    return () => ipcRenderer.removeListener('local:changed', listener);
+  },
   playerPlay: () => ipcRenderer.invoke('player:play'),
   playerPause: () => ipcRenderer.invoke('player:pause'),
   playerSeek: (seconds) => ipcRenderer.invoke('player:seek', seconds),
@@ -69,4 +79,6 @@ const api: MarginAPI = {
   windowIsMaximized: () => ipcRenderer.invoke('window:isMaximized'),
 };
 
-contextBridge.exposeInMainWorld('marginAPI', api);
+// The page copies it to window.marginAPI (src/main.tsx), which it can then
+// extend (local files: src/localPlayback.ts); exposed objects are read-only.
+contextBridge.exposeInMainWorld('__marginElectron', api);

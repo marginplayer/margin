@@ -4,6 +4,9 @@ import { TitleBar } from './components/TitleBar';
 import { Sidebar, type AppView, type Playlist } from './components/Sidebar';
 import { yearsSoFar } from './rewind';
 import { RewindView } from './components/RewindView';
+import { LocalFolders } from './components/LocalFolders';
+import { isLocalId } from './localPlayback';
+import type { LocalLibrary } from './types';
 import { HomeView } from './components/HomeView';
 import { SearchPanel } from './components/SearchPanel';
 import { PlaylistsView } from './components/PlaylistsView';
@@ -125,6 +128,25 @@ export function App() {
 
   const [queue, setQueue] = useState<Track[]>([]);
   const [queueOpen, setQueueOpen] = useState(false);
+
+  // Your own audio files (desktop): the library and the folder actions
+  const hasLocal = Boolean(window.marginAPI.localLibrary);
+  const [localLib, setLocalLib] = useState<LocalLibrary | null>(null);
+  const [localBusy, setLocalBusy] = useState(false);
+  useEffect(() => {
+    const api = window.marginAPI;
+    if (!api.localLibrary) return;
+    api.localLibrary().then(setLocalLib).catch(() => {});
+    return api.onLocalLibrary?.(setLocalLib);
+  }, []);
+  const localAction = (run: () => Promise<LocalLibrary> | undefined) => {
+    const p = run();
+    if (!p) return;
+    setLocalBusy(true);
+    p.then(setLocalLib)
+      .catch(() => {})
+      .finally(() => setLocalBusy(false));
+  };
   const [currentTrack, setCurrentTrack] = useState<Track | null>(null);
   const [shuffle, setShuffle] = useState(false);
   const [repeatMode, setRepeatMode] = useState<RepeatMode>('off');
@@ -274,7 +296,8 @@ export function App() {
       title: hide ? 'Listening to music' : currentTrack.title,
       artist: hide ? 'on Margin' : currentTrack.artist,
       album: hide ? undefined : currentTrack.album,
-      thumbnail: hide ? undefined : currentTrack.thumbnailHd || currentTrack.thumbnail,
+      // a local file's cover is only reachable from this computer
+      thumbnail: hide || isLocalId(currentTrack.videoId) ? undefined : currentTrack.thumbnailHd || currentTrack.thumbnail,
       videoId: currentTrack.videoId,
       duration: duration > 0 ? duration : currentTrack.duration,
       currentTime,
@@ -301,7 +324,7 @@ export function App() {
             title: currentTrack.title,
             artist: currentTrack.artist,
             album: currentTrack.album,
-            thumbnail: currentTrack.thumbnailHd || currentTrack.thumbnail,
+            thumbnail: isLocalId(currentTrack.videoId) ? '' : currentTrack.thumbnailHd || currentTrack.thumbnail,
             duration: duration > 0 ? duration : currentTrack.duration,
           }
         : null,
@@ -998,6 +1021,7 @@ export function App() {
           onNavigate={setView}
           likedCount={likedTracks.length}
           recentCount={recentTracks.length}
+          localCount={hasLocal ? (localLib?.tracks.length ?? 0) : null}
           repeatCount={onRepeatTracks.length}
           mixCount={yourMixTracks.length}
           playlists={playlists}
@@ -1024,6 +1048,33 @@ export function App() {
               radioOn={radioOn}
               onPlayMix={playMix}
               onNavigate={setView}
+            />
+          )}
+
+          {view.type === 'local' && (
+            <PlaylistsView
+              title="Your Files"
+              subtitle="On this computer"
+              tracks={localLib?.tracks ?? []}
+              currentTrack={currentTrack}
+              isPlaying={isPlaying}
+              likedIds={likedIds}
+              playlists={playlists}
+              onSelectTrack={playTrack}
+              onShufflePlay={handleShufflePlay}
+              onToggleLike={toggleLike}
+              onAddToPlaylist={addToPlaylist}
+              onCreateAndAdd={createAndAddToPlaylist}
+              emptyMessage={localLib?.folders.length ? 'No audio files found in these folders.' : ''}
+              headerExtra={
+                <LocalFolders
+                  lib={localLib}
+                  busy={localBusy}
+                  onAdd={() => localAction(() => window.marginAPI.localAddFolder?.())}
+                  onRemove={(f) => localAction(() => window.marginAPI.localRemoveFolder?.(f))}
+                  onRescan={() => localAction(() => window.marginAPI.localRescan?.())}
+                />
+              }
             />
           )}
 

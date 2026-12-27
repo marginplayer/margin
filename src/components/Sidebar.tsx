@@ -1,6 +1,7 @@
 import {
   AlignLeft,
   Clock,
+  FolderOpen,
   Heart,
   Home,
   ListMusic,
@@ -25,7 +26,8 @@ export type AppView =
   | { type: 'playlist'; id: string }
   | { type: 'lyrics' }
   | { type: 'settings' }
-  | { type: 'rewind'; year: number };
+  | { type: 'rewind'; year: number }
+  | { type: 'local' };
 
 export interface Playlist {
   id: string;
@@ -38,6 +40,8 @@ interface SidebarProps {
   onNavigate: (view: AppView) => void;
   likedCount: number;
   recentCount: number;
+  /** your own audio files; null where they aren't available */
+  localCount: number | null;
   repeatCount: number;
   mixCount: number;
   playlists: Playlist[];
@@ -51,6 +55,7 @@ export function Sidebar({
   onNavigate,
   likedCount,
   recentCount,
+  localCount,
   repeatCount,
   mixCount,
   playlists,
@@ -152,6 +157,18 @@ export function Sidebar({
           <span className="nav-item-label">Recently Played</span>
           {recentCount > 0 && <span className="nav-count">{recentCount}</span>}
         </button>
+
+        {localCount !== null && (
+          <button
+            type="button"
+            className={`nav-item ${view.type === 'local' ? 'active' : ''}`}
+            onClick={() => onNavigate({ type: 'local' })}
+          >
+            <FolderOpen size={16} />
+            <span className="nav-item-label">Your Files</span>
+            {localCount > 0 && <span className="nav-count">{localCount}</span>}
+          </button>
+        )}
       </nav>
 
       <div className="sidebar-heading">

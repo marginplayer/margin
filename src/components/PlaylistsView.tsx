@@ -1,5 +1,5 @@
 import { Check, Heart, Music2, Pencil, Play, Search, Shuffle, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ReactNode, useMemo, useState } from 'react';
 import type { Track } from '../types';
 import { PlaylistPicker } from './PlaylistPicker';
 import type { Playlist } from './Sidebar';
@@ -22,6 +22,8 @@ interface PlaylistsViewProps {
   onRenamePlaylist?: (name: string) => void;
   onDeletePlaylist?: () => void;
   emptyMessage?: string;
+  /** shown under the title (e.g. the folders of Your Files) */
+  headerExtra?: ReactNode;
 }
 
 function formatTotalDuration(tracks: Track[]): string {
@@ -50,6 +52,7 @@ export function PlaylistsView({
   onRenamePlaylist,
   onDeletePlaylist,
   emptyMessage = 'No tracks here yet.',
+  headerExtra,
 }: PlaylistsViewProps) {
   const [filter, setFilter] = useState('');
   const [renaming, setRenaming] = useState(false);
@@ -152,6 +155,8 @@ export function PlaylistsView({
             )}
           </div>
         </div>
+
+        {headerExtra}
 
         {tracks.length > 4 && (
           <div className="list-filter-bar">

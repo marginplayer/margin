@@ -52,6 +52,17 @@ export interface PlayStats {
   };
 }
 
+/** The user's own audio files (electron/localFiles.ts) */
+export interface LocalLibrary {
+  folders: string[];
+  /** videoId `local:<hash>`; thumbnail is a URL of the local file server, or '' */
+  tracks: Track[];
+  /** the file server: a track plays from `${mediaBase}/track/<hash>` */
+  mediaBase: string;
+  /** set while a scan is still going */
+  scanning?: boolean;
+}
+
 export interface PlayerState {
   currentTime: number;
   duration: number;
@@ -129,6 +140,12 @@ export interface MarginAPI {
   shareNowPlaying: (payload: NowPlayingPayload) => void;
   stopSharingNowPlaying: () => void;
   onAccountChanged: (callback: (state: AccountState) => void) => () => void;
+  /** Your own audio files (desktop only for now) */
+  localLibrary?: () => Promise<LocalLibrary>;
+  localAddFolder?: () => Promise<LocalLibrary>;
+  localRemoveFolder?: (folder: string) => Promise<LocalLibrary>;
+  localRescan?: () => Promise<LocalLibrary>;
+  onLocalLibrary?: (callback: (lib: LocalLibrary) => void) => () => void;
   windowMinimize: () => void;
   windowMaximize: () => void;
   windowClose: () => void;

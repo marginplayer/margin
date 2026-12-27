@@ -8,6 +8,7 @@ import { HiddenYTMusicPlayer } from './player';
 import { DiscordRPCClient } from './discord';
 import { AppUpdater } from './updater';
 import { AccountManager } from './account';
+import { LocalFiles } from './localFiles';
 
 let mainWindow: BrowserWindow | null = null;
 let staticServer: http.Server | null = null;
@@ -236,6 +237,28 @@ app.whenReady().then(() => {
     const safe = String(version).replace(/[^0-9A-Za-z.\-]/g, '');
     shell.openExternal(`https://github.com/marginplayer/margin/releases/tag/v${safe}`);
   });
+
+  // Your own audio files, played offline
+  const localFiles = new LocalFiles((lib) => mainWindow?.webContents.send('local:changed', lib));
+  const localReady = localFiles.start();
+  ipcMain.handle('local:library', async () => {
+    await localReady;
+    return localFiles.library();
+  });
+  ipcMain.handle('local:addFolder', async () => {
+    await localReady;
+    return localFiles.addFolder(mainWindow);
+  });
+  ipcMain.handle('local:removeFolder', async (_event, folder: string) => {
+    await localReady;
+    return localFiles.removeFolder(String(folder));
+  });
+  ipcMain.handle('local:rescan', async () => {
+    await localReady;
+    return localFiles.rescan();
+  });
+  // pick up files added or removed while Margin was closed
+  localReady.then(() => setTimeout(() => localFiles.rescan().catch(() => {}), 6000));
 
   // Optional Discord account
   account = new AccountManager((state) => mainWindow?.webContents.send('account:changed', state));
