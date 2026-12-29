@@ -4,6 +4,7 @@ import type { LyricLine, LyricsResult, Track } from '../types';
 import { PlaylistPicker } from './PlaylistPicker';
 import type { Playlist } from './Sidebar';
 import { Artwork } from './Artwork';
+import { ArtistLinks } from '../nav';
 
 interface LyricsViewProps {
   track: Track;
@@ -296,7 +297,9 @@ export function LyricsView({
 
         <div className="stage-meta">
           <h1 className="stage-title">{track.title}</h1>
-          <p className="stage-artist">{track.artist}</p>
+          <p className="stage-artist">
+            <ArtistLinks track={track} />
+          </p>
           {track.album && <p className="stage-album">{track.album}</p>}
 
           <div className="stage-controls-row">

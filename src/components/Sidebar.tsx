@@ -13,7 +13,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useState } from 'react';
-import type { Track } from '../types';
+import type { ArtistRef, Track } from '../types';
 import { useAccount } from '../useAccount';
 import { DiscordIcon } from './DiscordIcon';
 
@@ -29,7 +29,9 @@ export type AppView =
   | { type: 'settings' }
   | { type: 'rewind'; year: number }
   | { type: 'local' }
-  | { type: 'spotify' };
+  | { type: 'spotify' }
+  | { type: 'artist'; id?: string; name: string }
+  | { type: 'album'; id: string };
 
 export interface Playlist {
   id: string;
@@ -42,6 +44,8 @@ interface SidebarProps {
   onNavigate: (view: AppView) => void;
   likedCount: number;
   recentCount: number;
+  /** artists you follow */
+  followedArtists: ArtistRef[];
   /** your own audio files; null where they aren't available */
   localCount: number | null;
   repeatCount: number;
@@ -57,6 +61,7 @@ export function Sidebar({
   onNavigate,
   likedCount,
   recentCount,
+  followedArtists,
   localCount,
   repeatCount,
   mixCount,
@@ -228,6 +233,27 @@ export function Sidebar({
           </button>
         ))}
       </nav>
+
+      {followedArtists.length > 0 && (
+        <>
+          <div className="sidebar-heading">
+            <span>Artists</span>
+          </div>
+          <nav className="sidebar-group sidebar-artists">
+            {followedArtists.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                className={`nav-item ${view.type === 'artist' && view.id === a.id ? 'active' : ''}`}
+                onClick={() => onNavigate({ type: 'artist', id: a.id, name: a.name })}
+              >
+                {a.thumbnail ? <img className="nav-avatar" src={a.thumbnail} alt="" /> : <Sparkles size={16} />}
+                <span className="nav-item-label">{a.name}</span>
+              </button>
+            ))}
+          </nav>
+        </>
+      )}
 
       <div className="sidebar-footer">
         <AccountChip onOpen={() => onNavigate({ type: 'settings' })} />

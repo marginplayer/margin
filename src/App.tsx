@@ -6,6 +6,9 @@ import { yearsSoFar } from './rewind';
 import { RewindView } from './components/RewindView';
 import { LocalFolders } from './components/LocalFolders';
 import { SpotifyImportView } from './components/SpotifyImportView';
+import { AlbumView, ArtistView, type MusicPageProps } from './components/ArtistView';
+import { NavProvider, type Nav } from './nav';
+import type { ArtistRef } from './types';
 import { isLocalId } from './localPlayback';
 import type { LocalLibrary } from './types';
 import { HomeView } from './components/HomeView';
@@ -32,6 +35,7 @@ const KEYS = {
   playlists: 'margin_playlists_v1',
   settings: 'margin_settings_v1',
   stats: 'margin_stats_v1',
+  artists: 'margin_artists_v1',
 };
 
 function readStorage<T>(key: string, fallback: T): T {
@@ -85,6 +89,15 @@ export function App() {
   const [recentTracks, setRecentTracks] = useState<Track[]>(() => readStorage(KEYS.recent, []));
   const [likedTracks, setLikedTracks] = useState<Track[]>(() => readStorage(KEYS.liked, []));
   const [playlists, setPlaylists] = useState<Playlist[]>(() => readStorage(KEYS.playlists, []));
+  // artists you follow (artist pages)
+  const [followedArtists, setFollowedArtists] = useState<ArtistRef[]>(() => readStorage(KEYS.artists, []));
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEYS.artists, JSON.stringify(followedArtists));
+    } catch {
+      // storage full: kept for this session
+    }
+  }, [followedArtists]);
   const [playStats, setPlayStats] = useState<PlayStats>(() => readStorage(KEYS.stats, {}));
   const [settings, setSettings] = useState<AppSettings>(() => {
     const saved = readStorage<Partial<AppSettings>>(KEYS.settings, {});
@@ -965,6 +978,41 @@ export function App() {
     };
   }, [queueOpen]);
 
+  /** Back to the previous screen (artist and album pages have a back button) */
+  const goBack = useCallback(() => {
+    const previous = viewHistoryRef.current.pop();
+    goingBackRef.current = true;
+    setView(previous ?? { type: 'home' });
+  }, []);
+
+  // the mouse's "back" button
+  useEffect(() => {
+    const onMouse = (e: MouseEvent) => {
+      if (e.button !== 3 || viewHistoryRef.current.length === 0) return;
+      e.preventDefault();
+      goBack();
+    };
+    window.addEventListener('mouseup', onMouse);
+    return () => window.removeEventListener('mouseup', onMouse);
+  }, [goBack]);
+
+  const nav = useMemo<Nav>(
+    () => ({
+      openArtist: (ref) => setView({ type: 'artist', id: ref.id, name: ref.name }),
+      openAlbum: (id) => setView({ type: 'album', id }),
+    }),
+    []
+  );
+
+  const toggleFollow = useCallback(
+    (a: ArtistRef) => {
+      setFollowedArtists((prev) =>
+        prev.some((x) => x.id === a.id) ? prev.filter((x) => x.id !== a.id) : [{ id: a.id, name: a.name, thumbnail: a.thumbnail }, ...prev]
+      );
+    },
+    []
+  );
+
   // Plays a mix built from a search (an artist's name, a mood)
   const playMix = async (q: string) => {
     setIsSearching(true);
@@ -988,6 +1036,7 @@ export function App() {
 
   return (
     <QueueActionsContext.Provider value={queueActions}>
+    <NavProvider value={nav}>
     <div className="app-shell" data-view={view.type}>
       <div className="backdrop-layer" aria-hidden="true">
         {backdropSrc && (
@@ -1035,6 +1084,7 @@ export function App() {
           onNavigate={setView}
           likedCount={likedTracks.length}
           recentCount={recentTracks.length}
+          followedArtists={followedArtists}
           localCount={hasLocal ? (localLib?.tracks.length ?? 0) : null}
           repeatCount={onRepeatTracks.length}
           mixCount={yourMixTracks.length}
@@ -1062,8 +1112,38 @@ export function App() {
               radioOn={radioOn}
               onPlayMix={playMix}
               onNavigate={setView}
+              followedArtists={followedArtists}
             />
           )}
+
+          {(view.type === 'artist' || view.type === 'album') &&
+            (() => {
+              const pageProps: MusicPageProps = {
+                currentTrack,
+                isPlaying,
+                likedIds,
+                playlists,
+                onSelectTrack: playTrack,
+                onShufflePlay: handleShufflePlay,
+                onTogglePlay: togglePlay,
+                onToggleLike: toggleLike,
+                onAddToPlaylist: addToPlaylist,
+                onCreateAndAdd: createAndAddToPlaylist,
+                onBack: goBack,
+              };
+              return view.type === 'artist' ? (
+                <ArtistView
+                  key={view.id ?? view.name}
+                  {...pageProps}
+                  artist={{ id: view.id, name: view.name }}
+                  following={followedArtists.some((a) => a.id === view.id || a.name.toLowerCase() === view.name.toLowerCase())}
+                  onToggleFollow={toggleFollow}
+                  onPlayRadio={(name) => playMix(`${name} mix`)}
+                />
+              ) : (
+                <AlbumView key={view.id} {...pageProps} browseId={view.id} />
+              );
+            })()}
 
           {view.type === 'spotify' && (
             <SpotifyImportView onCreate={createPlaylistFrom} onSearchSong={(q) => handleSearch(q)} />
@@ -1408,6 +1488,7 @@ export function App() {
         }}
       />
     </div>
+    </NavProvider>
     </QueueActionsContext.Provider>
   );
 }

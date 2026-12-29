@@ -195,6 +195,9 @@ export function installIOSApi() {
     getStreamUrl: () => notOnIPhone(),
     getLyrics,
     getRelatedTracks: (videoId) => ytmusic.related(videoId),
+    getArtist: (ref) => ytmusic.artist(ref),
+    getAlbum: (browseId) => ytmusic.album(browseId),
+    getPlaylistTracks: (browseId) => ytmusic.playlist(browseId),
     prefetchTrack: (track) => {
       getLyrics(track).catch(() => {});
       ytmusic.related(track.videoId).catch(() => {});

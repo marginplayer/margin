@@ -1,0 +1,331 @@
+/* Artist and album pages */
+.ar-page {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 34px 70px;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.ar-back {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+.ar-back:hover {
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.ar-loading {
+  min-height: 50vh;
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* big picture with the name on it */
+.ar-hero {
+  position: relative;
+  margin: 0 -34px;
+  min-height: 340px;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 34px 26px;
+  background-color: var(--surface);
+  background-size: cover;
+  background-position: center 30%;
+  border-radius: 0 0 22px 22px;
+  overflow: hidden;
+}
+.ar-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 30%, rgba(0, 0, 0, 0.72) 100%);
+}
+.ar-hero-text {
+  position: relative;
+  z-index: 1;
+}
+.ar-name {
+  margin: 0;
+  font-size: clamp(44px, 7vw, 96px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  color: #fff;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.35);
+}
+.ar-listeners {
+  margin: 12px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.ar-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: -4px;
+}
+.ar-play {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: none;
+  display: grid;
+  place-items: center;
+  background: var(--primary-btn-bg);
+  color: var(--primary-btn-fg);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.ar-play:hover {
+  transform: scale(1.05);
+}
+.ar-play:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ar-icon {
+  flex-shrink: 0;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  padding: 6px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.ar-icon:hover {
+  color: var(--text);
+}
+.ar-follow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ar-follow:hover {
+  border-color: var(--text);
+}
+.ar-follow.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ar-section h2 {
+  margin: 0 0 12px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.ar-more-row {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+}
+.ar-more {
+  border: none;
+  background: none;
+  padding: 4px 0;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ar-more:hover {
+  color: var(--text);
+}
+
+.ar-chips {
+  display: flex;
+  gap: 6px;
+  margin-right: 6px;
+}
+.ar-chips button {
+  border: none;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.ar-chips button.on {
+  background: var(--text);
+  color: var(--bg);
+}
+
+.ar-about {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  width: 100%;
+  max-width: 820px;
+  padding: 0;
+  border: none;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  overflow: hidden;
+  cursor: pointer;
+}
+.ar-about img {
+  width: 220px;
+  align-self: stretch;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.ar-about span {
+  padding: 18px 18px 18px 0;
+}
+.ar-about p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ar-about.open p {
+  -webkit-line-clamp: unset;
+}
+
+/* album page */
+.al-head {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+  padding-top: 64px;
+}
+.al-head .ar-back {
+  top: 16px;
+  left: 0;
+}
+.al-cover {
+  width: 210px;
+  height: 210px;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: var(--shadow-cover);
+  flex-shrink: 0;
+}
+.al-text {
+  min-width: 0;
+}
+.al-kind {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.al-title {
+  margin: 6px 0 10px;
+  font-size: clamp(30px, 4.5vw, 64px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+.al-meta {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+/* artist names you can click, in every list */
+.artist-link {
+  display: inline;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.artist-link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+.artist-link.strong {
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* followed artists in the sidebar */
+.nav-avatar {
+  width: 20px;
+  height: 20px;
+  margin: -2px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+/* on the phone the bottom bar stays short: followed artists are on Home */
+html.ios .sidebar-artists {
+  display: none !important;
+}
+
+html.ios .ar-page {
+  padding: 0 16px 40px;
+  gap: 24px;
+}
+html.ios .ar-hero {
+  margin: 0 -16px;
+  min-height: 300px;
+  padding: 0 18px 20px;
+  border-radius: 0 0 18px 18px;
+}
+html.ios .ar-actions {
+  gap: 14px;
+}
+html.ios .al-head {
+  flex-direction: column;
+  align-items: flex-start;
+}
+html.ios .al-cover {
+  width: 180px;
+  height: 180px;
+  align-self: center;
+}
+html.ios .ar-about {
+  flex-direction: column;
+}
+html.ios .ar-about img {
+  width: 100%;
+  height: 160px;
+}
+html.ios .ar-about span {
+  padding: 0 16px 16px;
+}

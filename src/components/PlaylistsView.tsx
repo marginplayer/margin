@@ -2,6 +2,7 @@ import { Check, Heart, Music2, Pencil, Play, Search, Shuffle, Trash2 } from 'luc
 import { ReactNode, useMemo, useState } from 'react';
 import type { Track } from '../types';
 import { PlaylistPicker } from './PlaylistPicker';
+import { ArtistLinks } from '../nav';
 import type { Playlist } from './Sidebar';
 import { Artwork } from './Artwork';
 
@@ -202,7 +203,7 @@ export function PlaylistsView({
                   <div className="track-info" onClick={() => onSelectTrack(track, filtered)}>
                     <div className="track-title">{track.title}</div>
                     <div className="track-artist">
-                      {track.artist}
+                      <ArtistLinks track={track} />
                       {track.album ? ` · ${track.album}` : ''}
                     </div>
                   </div>

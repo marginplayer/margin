@@ -2,7 +2,7 @@
  * YouTube Music search and radio, shared by the desktop app and the iPhone app.
  * Requests go through the `http` function each app passes in.
  */
-import type { Track } from '../types';
+import type { AlbumPage, AlbumRef, ArtistPage, ArtistRef, Track } from '../types';
 import type { HttpFetch } from './http';
 
 const YTMUSIC_HEADERS = {
@@ -71,6 +71,27 @@ function extractText(runs?: Array<{ text?: string }>): string {
   return runs.map((r) => r.text ?? '').join('').trim();
 }
 
+function pageTypeOf(endpoint: any): string | undefined {
+  return endpoint?.browseEndpoint?.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig?.pageType;
+}
+
+function lastThumb(thumbnailRenderer: any): string {
+  const thumbs: Array<{ url: string }> = thumbnailRenderer?.musicThumbnailRenderer?.thumbnail?.thumbnails ?? [];
+  return thumbs[thumbs.length - 1]?.url ?? '';
+}
+
+/** every object under `key`, anywhere in a YouTube Music answer */
+function findAll(node: any, key: string, out: any[] = []): any[] {
+  if (Array.isArray(node)) node.forEach((n) => findAll(n, key, out));
+  else if (node && typeof node === 'object') {
+    for (const k of Object.keys(node)) {
+      if (k === key) out.push(node[k]);
+      else findAll(node[k], key, out);
+    }
+  }
+  return out;
+}
+
 function parseMusicItem(renderer: any): Track | null {
   try {
     const videoId =
@@ -96,8 +117,13 @@ function parseMusicItem(renderer: any): Track | null {
 
     // Filter out separator tokens like " • "
     const parts = metaRuns
-      .map((r) => ({ text: (r.text ?? '').trim(), pageType: r.navigationEndpoint?.browseEndpoint?.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig?.pageType }))
-      .filter((p) => p.text && p.text !== '•' && p.text !== ',');
+      .map((r) => ({
+        text: (r.text ?? '').trim(),
+        pageType: pageTypeOf(r.navigationEndpoint),
+        id: r.navigationEndpoint?.browseEndpoint?.browseId as string | undefined,
+      }))
+      .filter((p) => p.text && p.text !== '•' && p.text !== ',' && p.text !== '&' && p.text !== 'et' && p.text !== 'and');
+    let artistId: string | undefined;
 
     const artistParts: string[] = [];
     for (const p of parts) {
@@ -110,12 +136,17 @@ function parseMusicItem(renderer: any): Track | null {
         p.pageType === 'MUSIC_PAGE_TYPE_USER_CHANNEL'
       ) {
         artistParts.push(p.text);
+        if (!artistId && p.pageType === 'MUSIC_PAGE_TYPE_ARTIST') artistId = p.id;
       } else if (!artist && artistParts.length === 0 && !/^(Titre|Song|Vidéo|Video|Single|Album|EP)$/i.test(p.text) && !/\b(vues|views|écoutes|plays|k|m|md)\b/i.test(p.text)) {
         artistParts.push(p.text);
       }
     }
 
     artist = artistParts.join(', ') || 'Artiste inconnu';
+    // lists of an album or playlist page give the length in a column of its own
+    if (!durationText) {
+      durationText = extractText(renderer?.fixedColumns?.[0]?.musicResponsiveListItemFixedColumnRenderer?.text?.runs);
+    }
 
     const thumbs: Array<{ url: string; width?: number }> =
       renderer?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails ?? [];
@@ -125,6 +156,7 @@ function parseMusicItem(renderer: any): Track | null {
       videoId,
       title,
       artist,
+      ...(artistId ? { artistId } : {}),
       album: album || undefined,
       duration: parseDuration(durationText),
       durationText: durationText || '--:--',
@@ -139,6 +171,47 @@ function parseMusicItem(renderer: any): Track | null {
 export interface YtMusic {
   search(query: string): Promise<Track[]>;
   related(videoId: string): Promise<Track[]>;
+  artist(ref: { id?: string; name: string }): Promise<ArtistPage>;
+  album(browseId: string): Promise<AlbumPage>;
+  playlist(browseId: string): Promise<Track[]>;
+}
+
+/** Artist and album pages read in English (the interface's language) */
+const BROWSE_CONTEXT = { client: { ...YTMUSIC_CONTEXT.client, hl: 'en' } };
+
+/** Songs of an album or playlist page; album pages leave out the cover and the album */
+function listTracks(data: any, fill: Partial<Track> = {}): Track[] {
+  const out: Track[] = [];
+  const seen = new Set<string>();
+  for (const r of findAll(data, 'musicResponsiveListItemRenderer')) {
+    const t = parseMusicItem(r);
+    if (!t || seen.has(t.videoId)) continue;
+    seen.add(t.videoId);
+    if (!t.thumbnail && fill.thumbnail) {
+      t.thumbnail = fill.thumbnail;
+      t.thumbnailHd = fill.thumbnailHd ?? fill.thumbnail;
+    }
+    if (!t.album && fill.album) t.album = fill.album;
+    if ((t.artist === 'Artiste inconnu' || !t.artist) && fill.artist) {
+      t.artist = fill.artist;
+      if (fill.artistId) t.artistId = fill.artistId;
+    }
+    out.push(t);
+  }
+  return out;
+}
+
+function twoRowItem(item: any): { title: string; subtitle: string; id: string; pageType?: string; thumbnail: string } | null {
+  const r = item?.musicTwoRowItemRenderer;
+  if (!r) return null;
+  const ep = r.navigationEndpoint;
+  return {
+    title: extractText(r.title?.runs),
+    subtitle: extractText(r.subtitle?.runs),
+    id: ep?.browseEndpoint?.browseId ?? '',
+    pageType: pageTypeOf(ep),
+    thumbnail: upscaleThumbnail(lastThumb(r.thumbnailRenderer)),
+  };
 }
 
 /**
@@ -246,11 +319,14 @@ export function createYtMusic(
         const thumbs = item.thumbnail?.thumbnails ?? [];
         const bestThumb = thumbs[thumbs.length - 1]?.url ?? '';
 
+        const artistId = longByline.find((r: any) => pageTypeOf(r.navigationEndpoint) === 'MUSIC_PAGE_TYPE_ARTIST')
+          ?.navigationEndpoint?.browseEndpoint?.browseId;
         if (title) {
           tracks.push({
             videoId: item.videoId,
             title,
             artist,
+            ...(artistId ? { artistId } : {}),
             duration: parseDuration(durationText),
             durationText: durationText || '--:--',
             thumbnail: bestThumb,
@@ -266,7 +342,131 @@ export function createYtMusic(
     }
   }
 
+  async function browse(browseId: string): Promise<any> {
+    const res = await http('https://music.youtube.com/youtubei/v1/browse?prettyPrint=false', {
+      method: 'POST',
+      headers: YTMUSIC_HEADERS,
+      body: JSON.stringify({ context: BROWSE_CONTEXT, browseId }),
+    });
+    if (!res.ok) throw new Error(`YouTube Music didn’t answer (${res.status}).`);
+    return res.json();
+  }
+
+  /** The artist's channel from their name (songs saved before Margin kept artist ids) */
+  async function findArtistId(name: string): Promise<string | null> {
+    const res = await http('https://music.youtube.com/youtubei/v1/search?prettyPrint=false', {
+      method: 'POST',
+      headers: YTMUSIC_HEADERS,
+      // params: artists only
+      body: JSON.stringify({ context: BROWSE_CONTEXT, query: name, params: 'EgWKAQIgAWoKEAMQBBAJEAoQBQ==' }),
+    });
+    if (!res.ok) return null;
+    const data: any = await res.json();
+    const items = findAll(data, 'musicResponsiveListItemRenderer');
+    const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+    const ids = items
+      .map((r) => ({
+        id: r?.navigationEndpoint?.browseEndpoint?.browseId as string | undefined,
+        name: extractText(r?.flexColumns?.[0]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs),
+      }))
+      .filter((x) => x.id?.startsWith('UC'));
+    return (ids.find((x) => norm(x.name) === norm(name)) ?? ids[0])?.id ?? null;
+  }
+
+  const artistCache = new TtlCache<ArtistPage>(30, 30 * 60 * 1000);
+  const albumCache = new TtlCache<AlbumPage>(60, 60 * 60 * 1000);
+
+  async function artistUncached(ref: { id?: string; name: string }): Promise<ArtistPage> {
+    // "The Weeknd, Playboi Carti": the first one
+    const first = ref.name.split(/,\s*| & | feat\.? /i)[0].trim();
+    const id = ref.id?.startsWith('UC') ? ref.id : await findArtistId(first);
+    if (!id) throw new Error(`No artist page for “${first}” on YouTube Music.`);
+    const data = await browse(id);
+    const header = data?.header?.musicImmersiveHeaderRenderer ?? data?.header?.musicVisualHeaderRenderer ?? {};
+    const sections: any[] =
+      data?.contents?.singleColumnBrowseResultsRenderer?.tabs?.[0]?.tabRenderer?.content?.sectionListRenderer
+        ?.contents ?? [];
+
+    const page: ArtistPage = {
+      id,
+      name: extractText(header.title?.runs) || first,
+      listeners: extractText(header.monthlyListenerCount?.runs) || extractText(header.subscriptionButton?.subscribeButtonRenderer?.subscriberCountText?.runs) || undefined,
+      description: extractText(header.description?.runs) || undefined,
+      banner: lastThumb(header.thumbnail) || lastThumb(header.foregroundThumbnail),
+      topSongs: [],
+      albums: [],
+      singles: [],
+      related: [],
+    };
+    for (const s of sections) {
+      const shelf = s.musicShelfRenderer;
+      if (shelf && page.topSongs.length === 0) {
+        page.topSongs = listTracks(shelf.contents, { artist: page.name, artistId: id });
+        const all = shelf.title?.runs?.[0]?.navigationEndpoint?.browseEndpoint?.browseId ?? shelf.bottomEndpoint?.browseEndpoint?.browseId;
+        if (all) page.topSongsId = all;
+        continue;
+      }
+      const carousel = s.musicCarouselShelfRenderer;
+      if (!carousel) continue;
+      const items = (carousel.contents ?? []).map(twoRowItem).filter(Boolean) as NonNullable<ReturnType<typeof twoRowItem>>[];
+      if (items.length === 0) continue;
+      if (items.every((i) => i.pageType === 'MUSIC_PAGE_TYPE_ALBUM')) {
+        const refs: AlbumRef[] = items.map((i) => ({ browseId: i.id, title: i.title, subtitle: i.subtitle, thumbnail: i.thumbnail }));
+        const singles = items.filter((i) => /\b(single|ep)\b/i.test(i.subtitle)).length > items.length / 2;
+        if (singles) page.singles.push(...refs);
+        else page.albums.push(...refs);
+      } else if (items.every((i) => i.pageType === 'MUSIC_PAGE_TYPE_ARTIST')) {
+        page.related = items.map<ArtistRef>((i) => ({ id: i.id, name: i.title, thumbnail: i.thumbnail, subtitle: i.subtitle }));
+      }
+    }
+    // the artist page lists 5 songs without their length: the full list has both
+    if (page.topSongsId) {
+      try {
+        const full = listTracks(await browse(page.topSongsId));
+        if (full.length >= page.topSongs.length) page.topSongs = full.slice(0, 10);
+      } catch {
+        // keep the 5 of the artist page
+      }
+    }
+    return page;
+  }
+
   return {
+    async artist(ref) {
+      const key = ref.id || `name:${ref.name.toLowerCase()}`;
+      const cached = artistCache.get(key);
+      if (cached) return cached;
+      const page = await artistUncached(ref);
+      artistCache.set(key, page);
+      artistCache.set(page.id, page);
+      return page;
+    },
+    async album(browseId) {
+      const cached = albumCache.get(browseId);
+      if (cached) return cached;
+      const data = await browse(browseId);
+      const header = findAll(data, 'musicResponsiveHeaderRenderer')[0] ?? {};
+      const strap = header.straplineTextOne?.runs ?? [];
+      const artist = extractText(strap) || 'Unknown artist';
+      const artistId = strap.find((r: any) => pageTypeOf(r.navigationEndpoint) === 'MUSIC_PAGE_TYPE_ARTIST')
+        ?.navigationEndpoint?.browseEndpoint?.browseId;
+      const cover = lastThumb(header.thumbnail);
+      const title = extractText(header.title?.runs);
+      const page: AlbumPage = {
+        browseId,
+        title,
+        subtitle: extractText(header.subtitle?.runs),
+        artist,
+        artistId,
+        thumbnail: upscaleThumbnail(cover),
+        tracks: listTracks(data, { thumbnail: cover, thumbnailHd: upscaleThumbnail(cover), album: title, artist, artistId }),
+      };
+      albumCache.set(browseId, page);
+      return page;
+    },
+    async playlist(browseId) {
+      return listTracks(await browse(browseId));
+    },
     async search(query) {
       const trimmed = query.trim();
       if (!trimmed) return [];

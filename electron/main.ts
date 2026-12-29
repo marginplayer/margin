@@ -2,7 +2,7 @@ import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { getRelatedTracks, searchYouTubeMusic } from './ytmusic';
+import { getAlbum, getArtist, getPlaylistTracks, getRelatedTracks, searchYouTubeMusic } from './ytmusic';
 import { fetchLyrics } from './lyrics';
 import { HiddenYTMusicPlayer } from './player';
 import { DiscordRPCClient } from './discord';
@@ -189,6 +189,11 @@ app.whenReady().then(() => {
   ipcMain.handle('music:search', (_event, query: string) => searchYouTubeMusic(query));
   ipcMain.handle('music:stream', async () => ({ url: '', contentType: '' }));
   ipcMain.handle('music:related', (_event, videoId: string) => getRelatedTracks(videoId));
+  ipcMain.handle('music:artist', (_event, ref: { id?: string; name: string }) =>
+    getArtist({ id: ref?.id ? String(ref.id) : undefined, name: String(ref?.name ?? '') })
+  );
+  ipcMain.handle('music:album', (_event, browseId: string) => getAlbum(String(browseId)));
+  ipcMain.handle('music:playlist', (_event, browseId: string) => getPlaylistTracks(String(browseId)));
   // Share one in-flight lyrics request between a prefetch and the real request
   const lyricsInflight = new Map<string, ReturnType<typeof fetchLyrics>>();
   const getLyrics = (track: Parameters<typeof fetchLyrics>[0]) => {

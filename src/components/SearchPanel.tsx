@@ -1,6 +1,7 @@
 import { Heart, Loader2, Music2, Play } from 'lucide-react';
 import type { Track } from '../types';
 import { PlaylistPicker } from './PlaylistPicker';
+import { ArtistLinks } from '../nav';
 import type { Playlist } from './Sidebar';
 import { Artwork } from './Artwork';
 
@@ -93,7 +94,7 @@ export function SearchPanel({
                   <div className="track-info" onClick={() => onSelectTrack(track, results)}>
                     <div className="track-title">{track.title}</div>
                     <div className="track-artist">
-                      {track.artist}
+                      <ArtistLinks track={track} />
                       {track.album ? ` · ${track.album}` : ''}
                     </div>
                   </div>

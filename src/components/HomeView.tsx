@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Heart, ListMusic, Pause, Play, Radio, Shuffle } from 'lucide-react';
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import type { PlayStats, Track } from '../types';
+import type { ArtistRef, PlayStats, Track } from '../types';
+import { splitArtists, useNav } from '../nav';
 import { useAccount } from '../useAccount';
 import { Artwork } from './Artwork';
 import './HomeView.css';
@@ -24,6 +25,8 @@ interface HomeViewProps {
   radioOn: boolean;
   onPlayMix: (query: string) => void;
   onNavigate: (view: AppView) => void;
+  /** artists you follow (artist pages) */
+  followedArtists?: ArtistRef[];
 }
 
 const MOODS: Array<{ label: string; query: string; colors: [string, string] }> = [
@@ -88,7 +91,7 @@ const related = (id: string) => () => window.marginAPI.getRelatedTracks(id);
 
 /* ───────────── Building blocks ───────────── */
 
-function Shelf({
+export function Shelf({
   title,
   subtitle,
   action,
@@ -138,7 +141,7 @@ function Cover({ track }: { track?: Track | null }) {
   );
 }
 
-function PlayFab({ playing }: { playing?: boolean }) {
+export function PlayFab({ playing }: { playing?: boolean }) {
   return (
     <span className={`h2-fab btn3d ${playing ? 'on' : ''}`} aria-hidden="true">
       {playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" className="nudge" />}
@@ -161,6 +164,7 @@ export function HomeView({
   onStartWave,
   radioOn,
   onPlayMix,
+  followedArtists = [],
   onNavigate,
 }: HomeViewProps) {
   const { account } = useAccount();
@@ -234,6 +238,7 @@ export function HomeView({
   const isCurrent = (t: Track) => currentTrack?.videoId === t.videoId;
   const playOrToggle = (t: Track, list: Track[]) => (isCurrent(t) ? onTogglePlay() : onSelectTrack(t, list));
 
+  const nav = useNav();
   const quick = recentTracks.slice(0, likedTracks.length > 0 ? 5 : 6);
   const heroTracks = (topTracks.length ? topTracks : trending).slice(0, 3);
 
@@ -248,8 +253,18 @@ export function HomeView({
     </button>
   );
 
+  // artist cards open the artist's page (the radio is one tap away there)
   const artistCard = (name: string, track: Track, sub: string) => (
-    <button key={name} type="button" className="h2-card artist" onClick={() => onPlayMix(name)}>
+    <button
+      key={name}
+      type="button"
+      className="h2-card artist"
+      onClick={() =>
+        nav
+          ? nav.openArtist({ id: splitArtists(track.artist)[0] === name ? track.artistId : undefined, name })
+          : onPlayMix(name)
+      }
+    >
       <span className="h2-card-art round">
         <Cover track={track} />
         <PlayFab />
@@ -403,6 +418,28 @@ export function HomeView({
             }
           >
             {recentTracks.slice(0, 14).map((t) => card(t, recentTracks))}
+          </Shelf>
+        )}
+
+        {/* Artists you follow */}
+        {followedArtists.length > 0 && (
+          <Shelf title="Following">
+            {followedArtists.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                className="h2-card artist"
+                onClick={() => nav?.openArtist({ id: a.id, name: a.name })}
+              >
+                <span className="h2-card-art round">
+                  <span className="h2-cover">
+                    <img src={a.thumbnail} alt="" loading="lazy" />
+                  </span>
+                </span>
+                <span className="h2-card-title">{a.name}</span>
+                <span className="h2-card-sub">Artist</span>
+              </button>
+            ))}
           </Shelf>
         )}
 

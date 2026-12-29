@@ -19,6 +19,7 @@ import type { AudioEffects, RepeatMode, Track } from '../types';
 import { formatTime } from '../utils/color';
 import { SleepTimerMenu, type SleepTimer } from './SleepTimerMenu';
 import { Artwork } from './Artwork';
+import { ArtistLinks } from '../nav';
 import { EffectsMenu } from './EffectsMenu';
 
 interface PlayerBarProps {
@@ -107,7 +108,7 @@ export function PlayerBar({
               {currentTrack ? currentTrack.title : 'Nothing playing'}
             </div>
             <div className="player-artist">
-              {currentTrack ? currentTrack.artist : 'Choose a song to play'}
+              {currentTrack ? <ArtistLinks track={currentTrack} /> : 'Choose a song to play'}
             </div>
           </div>
         </div>
