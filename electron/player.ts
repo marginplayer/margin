@@ -194,9 +194,10 @@ export class HiddenYTMusicPlayer {
             if (skipBtn) skipBtn.click();
             const closeBtn = document.querySelector('.ytp-ad-overlay-close-button');
             if (closeBtn) closeBtn.click();
-            if (Number.isFinite(v.duration) && v.duration > 0 && v.duration < 120 && v.currentTime < v.duration - 0.1) {
-              v.currentTime = v.duration;
-            }
+            // jumping to the ad's end now stalls the player until the ad's own
+            // length has passed: playing it 16 times faster ends it in a second
+            if (v.playbackRate !== 16) v.playbackRate = 16;
+            if (v.paused) v.play().catch(() => {});
             return { ad: true, videoId };
           }
 
