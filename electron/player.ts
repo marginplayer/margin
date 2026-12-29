@@ -349,7 +349,11 @@ export class HiddenYTMusicPlayer {
             const v = document.querySelector('video');
             let id = null;
             try { id = p && p.getVideoData ? p.getVideoData().video_id : null; } catch (e) {}
-            return id === ${JSON.stringify(videoId)} && !!v && v.readyState >= 2;
+            if (id !== ${JSON.stringify(videoId)} || !v) return false;
+            // an ad before the song means the switch worked: reloading the page
+            // would only bring another ad and cost several more seconds
+            const ad = !!p && (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting'));
+            return ad || v.readyState >= 2;
           })();
         `);
         if (ok) return true;
