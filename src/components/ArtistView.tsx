@@ -24,7 +24,7 @@ export interface MusicPageProps {
 }
 
 /** Numbered song rows, like the other lists of the app */
-function SongRows({ tracks, numbered = true, p }: { tracks: Track[]; numbered?: boolean; p: MusicPageProps }) {
+export function SongRows({ tracks, numbered = true, p }: { tracks: Track[]; numbered?: boolean; p: MusicPageProps }) {
   return (
     <div className="track-list">
       {tracks.map((track, idx) => {
@@ -337,14 +337,20 @@ export function AlbumView(props: MusicPageProps & { browseId: string }) {
             <span className="al-kind">{page.subtitle}</span>
             <h1 className="al-title">{page.title}</h1>
             <p className="al-meta">
-              <button
-                type="button"
-                className="artist-link strong"
-                onClick={() => nav?.openArtist({ id: page.artistId, name: page.artist })}
-              >
-                {page.artist}
-              </button>
-              {` · ${page.tracks.length} ${page.tracks.length === 1 ? 'song' : 'songs'}`}
+              {page.artist && page.subtitle !== 'Podcast' && (
+                <button
+                  type="button"
+                  className="artist-link strong"
+                  onClick={() => nav?.openArtist({ id: page.artistId, name: page.artist })}
+                >
+                  {page.artist}
+                </button>
+              )}
+              {page.artist && page.subtitle === 'Podcast' && <b className="al-author">{page.artist}</b>}
+              {page.artist ? ' · ' : ''}
+              {page.subtitle === 'Podcast'
+                ? `${page.tracks.length} ${page.tracks.length === 1 ? 'episode' : 'episodes'}`
+                : `${page.tracks.length} ${page.tracks.length === 1 ? 'song' : 'songs'}`}
               {totalTime(page.tracks) ? `, ${totalTime(page.tracks)}` : ''}
             </p>
           </div>

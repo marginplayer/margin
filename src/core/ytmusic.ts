@@ -2,7 +2,17 @@
  * YouTube Music search and radio, shared by the desktop app and the iPhone app.
  * Requests go through the `http` function each app passes in.
  */
-import type { AlbumPage, AlbumRef, ArtistPage, ArtistRef, Track } from '../types';
+import type {
+  AlbumPage,
+  AlbumRef,
+  ArtistPage,
+  ArtistRef,
+  SearchItem,
+  SearchKind,
+  SearchOverview,
+  SearchResults,
+  Track,
+} from '../types';
 import type { HttpFetch } from './http';
 
 const YTMUSIC_HEADERS = {
@@ -174,7 +184,75 @@ export interface YtMusic {
   artist(ref: { id?: string; name: string }): Promise<ArtistPage>;
   album(browseId: string): Promise<AlbumPage>;
   playlist(browseId: string): Promise<Track[]>;
+  searchAll(query: string): Promise<SearchOverview>;
+  searchKind(kind: SearchKind, query: string, next?: string): Promise<SearchResults>;
 }
+
+/** YouTube Music's search filters (the chips above its results) */
+const SEARCH_PARAMS: Record<string, string> = {
+  songs: 'EgWKAQIIAWoSEAUQCRADEAQQDhAKEBAQFRAR',
+  videos: 'EgWKAQIQAWoSEAUQCRADEAQQDhAKEBAQFRAR',
+  artists: 'EgWKAQIgAWoSEAUQCRADEAQQDhAKEBAQFRAR',
+  albums: 'EgWKAQIYAWoSEAUQCRADEAQQDhAKEBAQFRAR',
+  featuredPlaylists: 'EgeKAQQoADgBahIQBRAJEAMQBBAOEAoQEBAVEBE=',
+  communityPlaylists: 'EgeKAQQoAEABahIQBRAJEAMQBBAOEAoQEBAVEBE=',
+  podcasts: 'EgWKAQJQAWoSEAUQCRADEAQQDhAKEBAQFRAR',
+  episodes: 'EgWKAQJIAWoSEAUQCRADEAQQDhAKEBAQFRAR',
+};
+
+const ITEM_KINDS: Record<string, SearchItem['kind']> = {
+  MUSIC_PAGE_TYPE_ARTIST: 'artist',
+  MUSIC_PAGE_TYPE_ALBUM: 'album',
+  MUSIC_PAGE_TYPE_PLAYLIST: 'playlist',
+  MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE: 'podcast',
+};
+
+/** An artist, album, playlist or podcast row of a search */
+function parseSearchItem(r: any): SearchItem | null {
+  const ep = r?.navigationEndpoint;
+  const kind = ITEM_KINDS[pageTypeOf(ep) ?? ''];
+  const id = ep?.browseEndpoint?.browseId;
+  if (!kind || !id) return null;
+  const cols = r.flexColumns ?? [];
+  const title = extractText(cols[0]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs);
+  if (!title) return null;
+  const subtitle = extractText(cols[1]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs)
+    // the tab already says what it is
+    .replace(/^(Artist|Album|Single|EP|Playlist|Podcast|Profile)\s*•\s*/i, '');
+  return { kind, id, title, subtitle, thumbnail: upscaleThumbnail(lastThumb(r.thumbnail)) };
+}
+
+/** A podcast episode (a search row, or a row of a podcast's page) */
+function parseEpisode(r: any, show?: { name: string; cover: string }): Track | null {
+  const s = JSON.stringify(r);
+  const m = s.match(/"watchEndpoint":\{"videoId":"([\w-]{11})"/);
+  if (!m) return null;
+  const title = extractText(r.title?.runs ?? r.flexColumns?.[0]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs);
+  if (!title) return null;
+  const runs: Array<{ text?: string; navigationEndpoint?: any }> =
+    r.flexColumns?.[1]?.musicResponsiveListItemFlexColumnRenderer?.text?.runs ?? [];
+  const showRun = runs.find((x) => pageTypeOf(x.navigationEndpoint) === 'MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE');
+  const thumbs: Array<{ url: string }> =
+    r.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails ?? r.thumbnail?.thumbnails ?? [];
+  const thumb = thumbs[thumbs.length - 1]?.url || show?.cover || '';
+  return {
+    videoId: m[1],
+    title,
+    artist: showRun?.text?.trim() || show?.name || 'Podcast',
+    episode: true,
+    duration: 0,
+    durationText: '--:--',
+    thumbnail: thumb,
+    thumbnailHd: thumb,
+  };
+}
+
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]/g, '');
 
 /** Artist and album pages read in English (the interface's language) */
 const BROWSE_CONTEXT = { client: { ...YTMUSIC_CONTEXT.client, hl: 'en' } };
@@ -342,6 +420,63 @@ export function createYtMusic(
     }
   }
 
+  const kindCache = new TtlCache<SearchResults>(120, 15 * 60 * 1000);
+
+  /** One page of one search filter: its rows and the token of the next page */
+  async function searchPage(params: string, query: string, next?: string): Promise<{ rows: any[]; next?: string }> {
+    const body = next ? { context: BROWSE_CONTEXT, continuation: next } : { context: BROWSE_CONTEXT, query, params };
+    const res = await http('https://music.youtube.com/youtubei/v1/search?prettyPrint=false', {
+      method: 'POST',
+      headers: YTMUSIC_HEADERS,
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(`YouTube Music search failed (${res.status})`);
+    const data: any = await res.json();
+    const shelf = next
+      ? data?.continuationContents?.musicShelfContinuation
+      : findAll(data?.contents, 'musicShelfRenderer')[0];
+    const rows = (shelf?.contents ?? []).map((c: any) => c?.musicResponsiveListItemRenderer).filter(Boolean);
+    return { rows, next: shelf?.continuations?.[0]?.nextContinuationData?.continuation };
+  }
+
+  async function searchKindUncached(kind: SearchKind, query: string, next?: string): Promise<SearchResults> {
+    if (kind === 'playlists') {
+      // YouTube Music's own playlists first, then the ones people made
+      if (next) {
+        const page = await searchPage(SEARCH_PARAMS.communityPlaylists, query, next);
+        return { tracks: [], items: page.rows.map(parseSearchItem).filter(Boolean) as SearchItem[], next: page.next };
+      }
+      const [featured, community] = await Promise.all([
+        searchPage(SEARCH_PARAMS.featuredPlaylists, query).catch(() => ({ rows: [], next: undefined })),
+        searchPage(SEARCH_PARAMS.communityPlaylists, query),
+      ]);
+      const items = [...featured.rows, ...community.rows].map(parseSearchItem).filter(Boolean) as SearchItem[];
+      const seen = new Set<string>();
+      return { tracks: [], items: items.filter((i) => !seen.has(i.id) && seen.add(i.id)), next: community.next };
+    }
+    const page = await searchPage(SEARCH_PARAMS[kind], query, next);
+    if (kind === 'songs' || kind === 'videos' || kind === 'episodes') {
+      const parse = kind === 'episodes' ? (r: any) => parseEpisode(r) : parseMusicItem;
+      const seen = new Set<string>();
+      const tracks = page.rows
+        .map(parse)
+        .filter((t: Track | null): t is Track => Boolean(t) && !seen.has(t!.videoId) && Boolean(seen.add(t!.videoId)));
+      return { tracks, items: [], next: page.next };
+    }
+    return { tracks: [], items: page.rows.map(parseSearchItem).filter(Boolean) as SearchItem[], next: page.next };
+  }
+
+  async function searchKind(kind: SearchKind, query: string, next?: string): Promise<SearchResults> {
+    const q = query.trim();
+    if (!q) return { tracks: [], items: [] };
+    const key = `${kind}|${q.toLowerCase()}|${next ?? ''}`;
+    const cached = kindCache.get(key);
+    if (cached) return cached;
+    const result = await searchKindUncached(kind, q, next);
+    if (result.tracks.length || result.items.length) kindCache.set(key, result);
+    return result;
+  }
+
   async function browse(browseId: string): Promise<any> {
     const res = await http('https://music.youtube.com/youtubei/v1/browse?prettyPrint=false', {
       method: 'POST',
@@ -446,8 +581,28 @@ export function createYtMusic(
       if (cached) return cached;
       const data = await browse(browseId);
       const header = findAll(data, 'musicResponsiveHeaderRenderer')[0] ?? {};
+      if (browseId.startsWith('MPSPP')) {
+        // a podcast: its episodes, newest first
+        const name = extractText(header.title?.runs);
+        const author = extractText(header.straplineTextOne?.runs);
+        const cover = lastThumb(header.thumbnail);
+        const tracks = findAll(data, 'musicMultiRowListItemRenderer')
+          .map((r) => parseEpisode(r, { name, cover }))
+          .filter(Boolean) as Track[];
+        const page: AlbumPage = {
+          browseId,
+          title: name,
+          subtitle: 'Podcast',
+          artist: author || name,
+          thumbnail: upscaleThumbnail(cover),
+          tracks,
+        };
+        albumCache.set(browseId, page);
+        return page;
+      }
       const strap = header.straplineTextOne?.runs ?? [];
-      const artist = extractText(strap) || 'Unknown artist';
+      // a playlist has no artist line
+      const artist = extractText(strap) || (browseId.startsWith('MPREb') ? 'Unknown artist' : '');
       const artistId = strap.find((r: any) => pageTypeOf(r.navigationEndpoint) === 'MUSIC_PAGE_TYPE_ARTIST')
         ?.navigationEndpoint?.browseEndpoint?.browseId;
       const cover = lastThumb(header.thumbnail);
@@ -466,6 +621,25 @@ export function createYtMusic(
     },
     async playlist(browseId) {
       return listTracks(await browse(browseId));
+    },
+    searchKind,
+    async searchAll(query) {
+      const q = query.trim();
+      const empty: SearchResults = { tracks: [], items: [] };
+      const kinds: SearchKind[] = ['songs', 'artists', 'albums', 'playlists', 'videos', 'podcasts', 'episodes'];
+      const pages = await Promise.all(kinds.map((k) => searchKind(k, q).catch(() => empty)));
+      const by = Object.fromEntries(kinds.map((k, i) => [k, pages[i]])) as Record<SearchKind, SearchResults>;
+      // an artist whose name is the search comes first, otherwise the first song
+      const artist = by.artists.items[0];
+      const top =
+        artist && norm(artist.title) === norm(q)
+          ? { item: artist }
+          : by.songs.tracks[0]
+            ? { track: by.songs.tracks[0] }
+            : artist
+              ? { item: artist }
+              : undefined;
+      return { query: q, top, ...by };
     },
     async search(query) {
       const trimmed = query.trim();

@@ -1,5 +1,6 @@
 import { Heart, Loader2, Music2, Play } from 'lucide-react';
-import type { Track } from '../types';
+import type { SearchOverview, Track } from '../types';
+import { hasResults, SearchResultsBody } from './SearchResults';
 import { PlaylistPicker } from './PlaylistPicker';
 import { ArtistLinks } from '../nav';
 import type { Playlist } from './Sidebar';
@@ -7,6 +8,10 @@ import { Artwork } from './Artwork';
 
 interface SearchPanelProps {
   results: Track[];
+  /** every category of the last search, where the app can search them */
+  overview: SearchOverview | null;
+  onTogglePlay: () => void;
+  onShufflePlay: (list: Track[]) => void;
   isSearching: boolean;
   hasSearched: boolean;
   currentTrack: Track | null;
@@ -21,6 +26,9 @@ interface SearchPanelProps {
 
 export function SearchPanel({
   results,
+  overview,
+  onTogglePlay,
+  onShufflePlay,
   isSearching,
   hasSearched,
   currentTrack,
@@ -37,11 +45,13 @@ export function SearchPanel({
       <div className="results-section">
         <div className="page-header-row">
           <div>
-            <h1 className="page-title">Search</h1>
+            <h1 className="page-title">{overview && !isSearching ? overview.query : 'Search'}</h1>
             <p className="page-meta">
-              {hasSearched && !isSearching
-                ? `${results.length} ${results.length === 1 ? 'result' : 'results'}`
-                : 'Find any song or artist from YouTube Music'}
+              {overview && !isSearching
+                ? 'Songs, artists, albums, playlists and podcasts from YouTube Music'
+                : hasSearched && !isSearching
+                  ? `${results.length} ${results.length === 1 ? 'result' : 'results'}`
+                  : 'Find any song, artist, album, playlist or podcast'}
             </p>
           </div>
         </div>
@@ -60,14 +70,30 @@ export function SearchPanel({
           </div>
         )}
 
-        {!isSearching && hasSearched && results.length === 0 && (
+        {!isSearching && overview && hasResults(overview) && (
+          <SearchResultsBody
+            overview={overview}
+            currentTrack={currentTrack}
+            isPlaying={isPlaying}
+            likedIds={likedIds}
+            playlists={playlists}
+            onSelectTrack={onSelectTrack}
+            onShufflePlay={onShufflePlay}
+            onTogglePlay={onTogglePlay}
+            onToggleLike={onToggleLike}
+            onAddToPlaylist={onAddToPlaylist}
+            onCreateAndAdd={onCreateAndAdd}
+          />
+        )}
+
+        {!isSearching && hasSearched && results.length === 0 && !(overview && hasResults(overview)) && (
           <div className="center-state" style={{ height: 280 }}>
             <Music2 size={28} className="muted-icon" />
             <p>No results found. Try another search.</p>
           </div>
         )}
 
-        {!isSearching && results.length > 0 && (
+        {!isSearching && !overview && results.length > 0 && (
           <div className="track-list stagger">
             {results.map((track, idx) => {
               const isCurrent = currentTrack?.videoId === track.videoId;

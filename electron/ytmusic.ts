@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import type { Track } from '../src/types';
+import type { SearchKind, Track } from '../src/types';
 import { createYtMusic } from '../src/core/ytmusic';
 
 const execFileAsync = promisify(execFile);
@@ -13,6 +13,8 @@ export const getRelatedTracks = (videoId: string) => ytmusic.related(videoId);
 export const getArtist = (ref: { id?: string; name: string }) => ytmusic.artist(ref);
 export const getAlbum = (browseId: string) => ytmusic.album(browseId);
 export const getPlaylistTracks = (browseId: string) => ytmusic.playlist(browseId);
+export const searchAll = (query: string) => ytmusic.searchAll(query);
+export const searchKind = (kind: SearchKind, query: string, next?: string) => ytmusic.searchKind(kind, query, next);
 
 // Simple in-memory stream URL cache (YouTube signed URLs usually last a few hours)
 const streamCache = new Map<string, { url: string; contentType: string; expiresAt: number }>();

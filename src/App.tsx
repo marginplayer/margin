@@ -8,7 +8,7 @@ import { LocalFolders } from './components/LocalFolders';
 import { SpotifyImportView } from './components/SpotifyImportView';
 import { AlbumView, ArtistView, type MusicPageProps } from './components/ArtistView';
 import { NavProvider, type Nav } from './nav';
-import type { ArtistRef } from './types';
+import type { ArtistRef, SearchOverview } from './types';
 import { isLocalId } from './localPlayback';
 import type { LocalLibrary } from './types';
 import { HomeView } from './components/HomeView';
@@ -83,6 +83,7 @@ export function App() {
   const [view, setView] = useState<AppView>({ type: 'home' });
   const [searchQuery, setSearchQuery] = useState('');
   const [results, setResults] = useState<Track[]>([]);
+  const [overview, setOverview] = useState<SearchOverview | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
 
@@ -527,6 +528,18 @@ export function App() {
     setHasSearched(true);
     setErrorMsg(null);
     try {
+      if (window.marginAPI.searchAll) {
+        // every category at once; songs only if that fails
+        try {
+          const all = await window.marginAPI.searchAll(q);
+          setOverview(all);
+          setResults(all.songs.tracks);
+          return;
+        } catch (err) {
+          console.warn('Full search failed, searching songs only:', err);
+        }
+      }
+      setOverview(null);
       const tracks = await window.marginAPI.searchMusic(q);
       setResults(tracks);
     } catch (err) {
@@ -1191,6 +1204,9 @@ export function App() {
           {view.type === 'search' && (
             <SearchPanel
               results={results}
+              overview={overview}
+              onTogglePlay={togglePlay}
+              onShufflePlay={handleShufflePlay}
               isSearching={isSearching}
               hasSearched={hasSearched}
               currentTrack={currentTrack}

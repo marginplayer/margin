@@ -26,11 +26,17 @@ export function splitArtists(text: string): string[] {
  * A track's artists, each one a link to their page. The first artist uses the
  * track's artistId when it has one; the others are found by name.
  */
-export function ArtistLinks({ track, className }: { track: Pick<Track, 'artist' | 'artistId' | 'videoId'>; className?: string }) {
+export function ArtistLinks({
+  track,
+  className,
+}: {
+  track: Pick<Track, 'artist' | 'artistId' | 'videoId' | 'episode'>;
+  className?: string;
+}) {
   const nav = useNav();
   const names = splitArtists(track.artist);
   // your own files and unknown artists have no page
-  if (!nav || !window.marginAPI?.getArtist || track.videoId.startsWith('local:') || names.length === 0 || /^(unknown artist|artiste inconnu)$/i.test(track.artist)) {
+  if (!nav || track.episode || !window.marginAPI?.getArtist || track.videoId.startsWith('local:') || names.length === 0 || /^(unknown artist|artiste inconnu)$/i.test(track.artist)) {
     return <span className={className}>{track.artist}</span>;
   }
   const open = (e: MouseEvent, name: string, i: number) => {

@@ -329,3 +329,4 @@ html.ios .ar-about img {
 html.ios .ar-about span {
   padding: 0 16px 16px;
 }
+.al-author { color: var(--text); }

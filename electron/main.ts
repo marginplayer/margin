@@ -2,7 +2,16 @@ import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { getAlbum, getArtist, getPlaylistTracks, getRelatedTracks, searchYouTubeMusic } from './ytmusic';
+import {
+  getAlbum,
+  getArtist,
+  getPlaylistTracks,
+  getRelatedTracks,
+  searchAll,
+  searchKind,
+  searchYouTubeMusic,
+} from './ytmusic';
+import type { SearchKind } from '../src/types';
 import { fetchLyrics } from './lyrics';
 import { HiddenYTMusicPlayer } from './player';
 import { DiscordRPCClient } from './discord';
@@ -194,6 +203,12 @@ app.whenReady().then(() => {
   );
   ipcMain.handle('music:album', (_event, browseId: string) => getAlbum(String(browseId)));
   ipcMain.handle('music:playlist', (_event, browseId: string) => getPlaylistTracks(String(browseId)));
+  ipcMain.handle('music:searchAll', (_event, query: string) => searchAll(String(query ?? '')));
+  const KINDS: SearchKind[] = ['songs', 'videos', 'artists', 'albums', 'playlists', 'podcasts', 'episodes'];
+  ipcMain.handle('music:searchKind', (_event, kind: SearchKind, query: string, next?: string) => {
+    if (!KINDS.includes(kind)) throw new Error('Unknown search category');
+    return searchKind(kind, String(query ?? ''), typeof next === 'string' ? next : undefined);
+  });
   // Share one in-flight lyrics request between a prefetch and the real request
   const lyricsInflight = new Map<string, ReturnType<typeof fetchLyrics>>();
   const getLyrics = (track: Parameters<typeof fetchLyrics>[0]) => {

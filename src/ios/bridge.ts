@@ -198,6 +198,8 @@ export function installIOSApi() {
     getArtist: (ref) => ytmusic.artist(ref),
     getAlbum: (browseId) => ytmusic.album(browseId),
     getPlaylistTracks: (browseId) => ytmusic.playlist(browseId),
+    searchAll: (query) => ytmusic.searchAll(query),
+    searchKind: (kind, query, next) => ytmusic.searchKind(kind, query, next),
     prefetchTrack: (track) => {
       getLyrics(track).catch(() => {});
       ytmusic.related(track.videoId).catch(() => {});

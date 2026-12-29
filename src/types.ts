@@ -4,6 +4,8 @@ export interface Track {
   artist: string;
   /** YouTube Music channel (UC…) of the first artist, when known */
   artistId?: string;
+  /** a podcast episode: `artist` is the podcast's name, not an artist */
+  episode?: boolean;
   album?: string;
   duration: number; // in seconds
   durationText: string;
@@ -95,6 +97,40 @@ export interface AlbumPage {
   artistId?: string;
   thumbnail: string;
   tracks: Track[];
+}
+
+/** The categories of the search screen */
+export type SearchKind = 'songs' | 'videos' | 'artists' | 'albums' | 'playlists' | 'podcasts' | 'episodes';
+
+/** An artist, album, playlist or podcast found by a search */
+export interface SearchItem {
+  kind: 'artist' | 'album' | 'playlist' | 'podcast';
+  id: string;
+  title: string;
+  /** "72.2M monthly audience", "Daft Punk • 2013"… */
+  subtitle: string;
+  thumbnail: string;
+}
+
+/** One page of one category; `next` loads the following page */
+export interface SearchResults {
+  tracks: Track[];
+  items: SearchItem[];
+  next?: string;
+}
+
+/** The first page of every category at once */
+export interface SearchOverview {
+  query: string;
+  /** what the search most likely means: an artist, or a song */
+  top?: { item?: SearchItem; track?: Track };
+  songs: SearchResults;
+  videos: SearchResults;
+  artists: SearchResults;
+  albums: SearchResults;
+  playlists: SearchResults;
+  podcasts: SearchResults;
+  episodes: SearchResults;
 }
 
 /** A song of a Spotify playlist (src/core/spotify.ts) */
@@ -207,6 +243,10 @@ export interface MarginAPI {
   getAlbum?: (browseId: string) => Promise<AlbumPage>;
   /** songs of a YouTube Music playlist (an artist's full list of top songs) */
   getPlaylistTracks?: (browseId: string) => Promise<Track[]>;
+  /** every category of a search, first page of each */
+  searchAll?: (query: string) => Promise<SearchOverview>;
+  /** one category, a page at a time (`next` from the previous page) */
+  searchKind?: (kind: SearchKind, query: string, next?: string) => Promise<SearchResults>;
   /** Reads a public Spotify playlist, album or song link (to import it) */
   spotifyRead?: (link: string) => Promise<SpotifyList>;
   /** Your own audio files */
