@@ -3,6 +3,10 @@
 Each version has a short title, then what changed. The app shows these notes
 when an update is ready, and the release workflow copies them to GitHub.
 
+## 0.1.15 - Songs start faster
+
+- Songs start much sooner when YouTube puts an ad before them: the ad is skipped in about a second instead of keeping you waiting in silence.
+
 ## 0.1.14 - Artists, your own files, Spotify import
 
 - **Artist pages**: click an artist's name anywhere (the player bar, *Now Playing*, any song list) to open their page. Popular songs, albums and singles, similar artists and a short bio. Albums have their own page too.
