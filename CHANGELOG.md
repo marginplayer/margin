@@ -3,6 +3,14 @@
 Each version has a short title, then what changed. The app shows these notes
 when an update is ready, and the release workflow copies them to GitHub.
 
+## 0.1.14 - Artists, your own files, Spotify import
+
+- **Artist pages**: click an artist's name anywhere (the player bar, *Now Playing*, any song list) to open their page. Popular songs, albums and singles, similar artists and a short bio. Albums have their own page too.
+- **Follow** the artists you like: they appear in the sidebar and on *Home*.
+- **Your Files**: play your own MP3, FLAC and other audio files, offline, with synced lyrics. Add a music folder from *Your Files* in the sidebar.
+- **Import from Spotify**: paste a Spotify playlist or album link and Margin rebuilds it with the same songs from YouTube Music. You can also paste a list of songs.
+- Switching songs is faster when YouTube shows an ad before the song: Margin no longer reloads the player, which used to bring a second ad.
+
 ## 0.1.13 - Rewind 2026
 
 - **Rewind**: your year in music. Minutes listened, your song of the year, your top 5 artists and top 10 songs, and a few numbers about how you listen. Open it from the card on *Home* (in December and January).
