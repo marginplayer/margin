@@ -3,6 +3,12 @@
 Each version has a short title, then what changed. The app shows these notes
 when an update is ready, and the release workflow copies them to GitHub.
 
+## 0.1.16 - Better search
+
+- **Search shows everything**: songs, artists, albums, playlists, videos, podcasts and episodes, each in its own tab. The *All* tab starts with the top result and the best songs, then a row of each.
+- **No more 20-result limit**: keep scrolling in a tab and more results load on their own.
+- **Playlists and podcasts** found in search open on their own page, with Play and Shuffle. Podcast episodes play like songs.
+
 ## 0.1.15 - Songs start faster
 
 - Songs start much sooner when YouTube puts an ad before them: the ad is skipped in about a second instead of keeping you waiting in silence.
